@@ -87,3 +87,12 @@
     mode: u=rwX,g=rX,o=rX
   # svc-sync lands here after the pivot and recovers ops-deploy from history
   # or by decrypting config/ops.enc.
+
+- name: Allow the root-owned repo to be read with git by other users (Stage 6)
+  # Git 2.35.2+ refuses `git log` on a repo owned by a different user ("detected
+  # dubious ownership"); svc-sync needs to read the history, so mark it safe.
+  ansible.builtin.command:
+    cmd: git config --system --add safe.directory /opt/src/meridian-infra
+  register: gitsafe
+  changed_when: "'already' not in (gitsafe.stderr | default(''))"
+  failed_when: gitsafe.rc != 0 and 'already' not in (gitsafe.stderr | default(''))

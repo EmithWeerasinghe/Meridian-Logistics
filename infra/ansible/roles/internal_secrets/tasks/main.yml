@@ -44,6 +44,14 @@
     group: ops-deploy
     mode: "0700"
 
+- name: Install pycryptodome (Crypto namespace) for the vault unlock tool (Stage 7)
+  # unlock.py does `from Crypto.Cipher import AES`. Debian's python3-pycryptodome
+  # ships the `Cryptodome` namespace instead, so install the PyPI build (which
+  # provides `Crypto`) system-wide. --break-system-packages: Debian is PEP 668.
+  ansible.builtin.pip:
+    name: pycryptodome
+    extra_args: "--break-system-packages"
+
 - name: Place the AES-CTR vault (Stage 7 / S-13, S-14), gated to ops-deploy
   ansible.builtin.copy:
     src: "{{ meridian_root }}/artifacts/out/{{ item }}"
@@ -81,6 +89,17 @@
     src: "{{ meridian_root }}/artifacts/sudo-helper/meridian-maint.sudoers"
     dest: /etc/sudoers.d/meridian-maint
     mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Make the Stage 8 PATH-hijack reachable (disable sudo secure_path)
+  # Debian sets `Defaults secure_path` globally, which overrides the caller's PATH
+  # even with !env_reset — neutralizing the intended hijack. Comment it so
+  # svc-admin's inherited PATH reaches the helper's bare `tar`. svc-admin still
+  # has only the single NOPASSWD command (F5 unchanged); vagrant is NOPASSWD ALL.
+  ansible.builtin.replace:
+    path: /etc/sudoers
+    regexp: '^(Defaults\s+secure_path=.*)$'
+    replace: '# \1   # disabled: Stage 8 sudo PATH hijack'
     validate: "visudo -cf %s"
 
 - name: Place the root flag (Stage 8 / S-17)

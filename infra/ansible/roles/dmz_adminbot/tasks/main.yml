@@ -27,6 +27,14 @@
     virtualenv: /opt/adminbot/.venv
     virtualenv_command: python3 -m venv
 
+- name: Install Chromium's system libraries (so the headless browser can launch)
+  # Without these (libnss3, libgbm1, libatk*, ...) Playwright's chromium fails to
+  # start and the bot never runs — breaking Stage 2. Needs build-time internet.
+  ansible.builtin.command:
+    cmd: /opt/adminbot/.venv/bin/python -m playwright install-deps chromium
+  register: pw_deps
+  changed_when: "'already installed' not in pw_deps.stdout"
+
 - name: Install the Chromium browser for Playwright
   ansible.builtin.command:
     cmd: /opt/adminbot/.venv/bin/python -m playwright install chromium
