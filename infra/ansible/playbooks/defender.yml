@@ -2,6 +2,10 @@
 - name: Provision meridian-defender (blue side)
   hosts: defender
   become: true
+  # group_vars/all is not auto-loaded here (plays imported from playbooks/).
+  vars_files:
+    - ../group_vars/all/versions.yml
+    - ../group_vars/all/network.yml
   roles:
     - common
     - defender_manager   # D3 lean: Wazuh single-node (manager + indexer + dashboard)

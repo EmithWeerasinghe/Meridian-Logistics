@@ -21,7 +21,9 @@ check() {
 echo "Preflight: checking pinned toolchain versions"
 check "packer"  "${PACKER_VERSION}"       "$(packer version 2>/dev/null | head -n1 || true)"
 check "vagrant" "${VAGRANT_VERSION}"       "$(vagrant --version 2>/dev/null || true)"
-check "ansible" "${ANSIBLE_CORE_VERSION}"  "$(ansible --version 2>/dev/null | head -n1 || true)"
+# Ansible is not required on the host: each guest provisions itself with
+# ansible_local (pinned to ANSIBLE_CORE_VERSION), installed in-guest during build.
+echo "  [ -- ] ansible runs in-guest via ansible_local (${ANSIBLE_CORE_VERSION})"
 
 if [[ "${fail}" -ne 0 ]]; then
   echo "Preflight failed: install the pinned versions (see versions.env)." >&2

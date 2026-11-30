@@ -7,6 +7,12 @@
 # DESIGN v1.1: git is load-bearing for Stage 6 (supersedes the retired XOR blob).
 # svc-admin's vault stays gated in /opt/vault (F4), so no stage is skipped.
 
+- name: Install git (required by Gitea at runtime and by the Stage 6 `git log`)
+  ansible.builtin.apt:
+    name: git
+    state: present
+    update_cache: true
+
 - name: Install Gitea binary (pinned)
   ansible.builtin.get_url:
     url: "https://dl.gitea.com/gitea/{{ gitea_version }}/gitea-{{ gitea_version }}-linux-amd64"
@@ -14,16 +20,61 @@
     mode: "0755"
   # TODO(build): verify the published .sha256; mirror for the isolated network.
 
+- name: Create the gitea system group
+  ansible.builtin.group:
+    name: gitea
+    system: true
+
+- name: Create the gitea system user
+  ansible.builtin.user:
+    name: gitea
+    group: gitea
+    system: true
+    shell: /usr/sbin/nologin
+    home: /var/lib/gitea
+    create_home: true
+
+- name: Create Gitea directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: gitea
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /var/lib/gitea/custom, owner: gitea, mode: "0750" }
+    - { path: /var/lib/gitea/data,   owner: gitea, mode: "0750" }
+    - { path: /var/lib/gitea/log,    owner: gitea, mode: "0750" }
+    # Group-writable so gitea can persist the SECRET_KEY/INTERNAL_TOKEN it
+    # generates on first run (app.ini ships without them).
+    - { path: /etc/gitea,            owner: root,  mode: "0770" }
+
 - name: Deploy Gitea config
   ansible.builtin.template:
-    src: "{{ playbook_dir }}/../../services/git/app.ini.j2"
+    src: "{{ meridian_root }}/services/git/app.ini.j2"
     dest: /etc/gitea/app.ini
-    mode: "0640"
-  # TODO(build): add gitea user/service, then adopt the repo below for the web UI.
+    owner: root
+    group: gitea
+    mode: "0660"
+  notify: restart gitea
+
+- name: Install the Gitea systemd unit
+  ansible.builtin.template:
+    src: gitea.service.j2
+    dest: /etc/systemd/system/gitea.service
+    mode: "0644"
+  notify: restart gitea
+
+- name: Enable and start Gitea
+  ansible.builtin.systemd:
+    name: gitea
+    enabled: true
+    state: started
+    daemon_reload: true
 
 - name: Deploy the meridian-infra developer checkout
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/out/meridian-infra/"
+    src: "{{ meridian_root }}/artifacts/out/meridian-infra/"
     dest: /opt/src/meridian-infra/
     mode: preserve
 

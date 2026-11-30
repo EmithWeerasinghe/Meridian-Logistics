@@ -8,3 +8,9 @@ meridian_hosts:
 
 # Control F3: the DMZ must hold no route or key into internal beyond what the
 # chain intends. Enforced by the host firewall rules in the common role.
+
+# Repo root as seen inside the guest (/opt/meridian via the Vagrant synced
+# folder). Roles reference services/ and artifacts/ relative to this. Derived
+# from playbook_dir: the plays live in infra/ansible/playbooks/, three levels
+# below the repo root, so plain {{ playbook_dir }}/../.. lands in infra/ instead.
+meridian_root: "{{ playbook_dir }}/../../.."

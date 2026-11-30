@@ -1,7 +1,9 @@
 #!/usr/sbin/nft -f
-# Host firewall. Enforces the isolated-segment posture (docs/DESIGN.md §4) and,
-# on meridian-internal, pivot-only reachability: SSH is reachable only from the
-# DMZ, so the player cannot touch this host except through the Stage 5 pivot.
+# Host firewall. Enforces the isolated-segment posture (docs/DESIGN.md §4) on the
+# CTF segment (eth1). On meridian-internal the segment is pivot-only: reachable
+# only from the DMZ, so the player cannot touch this host except through the
+# Stage 5 pivot. eth0 is the VMware management NAT (Vagrant control); the player
+# is never on it, so it permits only SSH, for lifecycle management.
 flush ruleset
 
 table inet filter {
@@ -10,14 +12,18 @@ table inet filter {
     ct state established,related accept
     iif "lo" accept
     icmp type echo-request accept
+    # Management interface (VMware NAT): keep Vagrant able to manage the VM.
+    iifname "eth0" tcp dport 22 accept
 {% if 'internal' in group_names %}
-    ip saddr {{ meridian_hosts.dmz }} tcp dport 22 accept
-    ip saddr {{ meridian_hosts.dmz }} tcp dport { 80, 3000 } accept
+    # Segment (eth1): pivot-only — only the DMZ may reach internal.
+    iifname "eth1" ip saddr {{ meridian_hosts.dmz }} tcp dport { 22, 80, 3000 } accept
 {% elif 'dmz' in group_names %}
-    tcp dport { 22, 80 } accept
+    iifname "eth1" tcp dport { 22, 80 } accept
 {% else %}
-    tcp dport 22 accept
-    ip saddr {{ meridian_subnet }} tcp dport { 443, 1514, 1515 } accept
+    iifname "eth1" tcp dport 22 accept
+    # Lean Wazuh: agents reach the manager on 1514/1515. No dashboard (443), and
+    # the API/indexer (55000/9200) stay local, so they are not opened here.
+    iifname "eth1" ip saddr {{ meridian_subnet }} tcp dport { 1514, 1515 } accept
 {% endif %}
   }
   chain forward { type filter hook forward priority 0; policy drop; }

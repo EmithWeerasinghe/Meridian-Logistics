@@ -2,9 +2,12 @@
 - name: Provision meridian-internal (Stages 5-7)
   hosts: internal
   become: true
-  # Derived account passwords, flags, and the vault PIN for this build.
+  # Derived account passwords, flags, and the vault PIN for this build, plus the
+  # shared vars (group_vars/all is not auto-loaded for playbooks under playbooks/).
   vars_files:
     - ../../../artifacts/out/secrets.generated.yml
+    - ../group_vars/all/versions.yml
+    - ../group_vars/all/network.yml
   roles:
     - common            # includes the pivot-only firewall (SSH from dmz only)
     - internal_wiki     # DokuWiki — realistic content, no flags

@@ -1,6 +1,8 @@
 ---
 - name: reload nftables
+  # restarted (not reloaded): reload fails on an inactive unit, and this reliably
+  # re-applies /etc/nftables.conf whether or not the service is already running.
   ansible.builtin.systemd:
     name: nftables
-    state: reloaded
+    state: restarted
     enabled: true

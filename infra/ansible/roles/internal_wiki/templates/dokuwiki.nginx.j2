@@ -1,0 +1,30 @@
+# DokuWiki on the internal segment (port 80). Reachable only from the DMZ via the
+# pivot (host firewall, common role). Realistic internal docs; no flags (F: the
+# webroot holds none — asserted in internal_secrets).
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    root /var/www/dokuwiki;
+    index doku.php;
+
+    # Protect DokuWiki's internal directories.
+    location ~ /(data|conf|bin|inc|vendor)/ { deny all; }
+    location ~ /\.ht { deny all; }
+
+    location / {
+        try_files $uri $uri/ @dokuwiki;
+    }
+
+    location @dokuwiki {
+        rewrite ^/_media/(.*)        /lib/exe/fetch.php?media=$1 last;
+        rewrite ^/_detail/(.*)       /lib/exe/detail.php?media=$1 last;
+        rewrite ^/_export/([^/]+)/(.*) /doku.php?do=export_$1&id=$2 last;
+        rewrite ^/(.*)               /doku.php?id=$1&$args last;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php{{ php_apt_version }}-fpm.sock;
+    }
+}

@@ -26,7 +26,7 @@
 
 - name: Place the user flag (Stage 5 / S-09)
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/out/user.txt"
+    src: "{{ meridian_root }}/artifacts/out/user.txt"
     dest: /home/svc-sync/user.txt
     owner: svc-sync
     group: svc-sync
@@ -35,15 +35,7 @@
 # Stage 6 lives on the git host (internal_git). The standalone XOR blob is
 # retired as of DESIGN v1.1 and is no longer planted.
 
-- name: Place the AES-CTR vault (Stage 7 / S-13, S-14), gated to ops-deploy
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/out/{{ item }}"
-    dest: "/opt/vault/{{ item }}"
-    owner: ops-deploy
-    group: ops-deploy
-    mode: "0600"
-  loop: [secrets.bin, unlock.py]
-
+# Create the gated directory before placing files in it (copy won't make parents).
 - name: Lock the vault directory to ops-deploy (F4)
   ansible.builtin.file:
     path: /opt/vault
@@ -52,13 +44,28 @@
     group: ops-deploy
     mode: "0700"
 
+- name: Place the AES-CTR vault (Stage 7 / S-13, S-14), gated to ops-deploy
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/artifacts/out/{{ item }}"
+    dest: "/opt/vault/{{ item }}"
+    owner: ops-deploy
+    group: ops-deploy
+    mode: "0600"
+  loop: [secrets.bin, unlock.py]
+
 - name: Install the sudo maintenance helper (Stage 8 / S-16)
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/sudo-helper/meridian-maint"
+    src: "{{ meridian_root }}/artifacts/sudo-helper/meridian-maint"
     dest: /usr/local/bin/meridian-maint
     owner: root
     group: root
     mode: "0755"       # root-owned, not writable by svc-admin (F5)
+
+- name: Create the helper's config directory
+  ansible.builtin.file:
+    path: /etc/meridian
+    state: directory
+    mode: "0755"
 
 - name: Seed a config directory for the helper to archive
   ansible.builtin.copy:
@@ -69,16 +76,16 @@
     mode: "0644"
   # Real input for the backup; contains no secrets or flags.
 
-- name: Grant svc-admin the helper via sudo (F5: restricted to svc-admin)
+- name: "Grant svc-admin the helper via sudo (F5: restricted to svc-admin)"
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/sudo-helper/meridian-maint.sudoers"
+    src: "{{ meridian_root }}/artifacts/sudo-helper/meridian-maint.sudoers"
     dest: /etc/sudoers.d/meridian-maint
     mode: "0440"
     validate: "visudo -cf %s"
 
 - name: Place the root flag (Stage 8 / S-17)
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/out/root.txt"
+    src: "{{ meridian_root }}/artifacts/out/root.txt"
     dest: /root/root.txt
     owner: root
     group: root
@@ -104,9 +111,11 @@
     fail_msg: "Stage 8: root flag is readable, or the helper is writable by non-root."
 
 - name: Assert no directory in root's PATH is group/other-writable (no PATH shortcut)
+  # -L dereferences: on Debian usrmerge /bin and /sbin are symlinks (always 0777);
+  # the real targets (/usr/bin, /usr/sbin) carry the perms we need to check.
   ansible.builtin.shell: >
     for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
-      [ -d "$d" ] && find "$d" -maxdepth 0 -perm -0022 -printf '%p %m\n';
+      [ -d "$d" ] && find -L "$d" -maxdepth 0 -perm -0022 -printf '%p %m\n';
     done
   register: writable_pathdirs
   changed_when: false

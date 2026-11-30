@@ -2,7 +2,9 @@
 # apt-managed versions must be validated against the pinned Debian point
 # release (see debian_version) before the first build.
 
-debian_version: "12.8"
+debian_version: "12.15.0"
+# netinst SHA256, signature-verified against the Debian CD signing key:
+debian_iso_sha256: "cd4462c06aa8892e692c0c4b9c17802f38c8ab8690e85cbfb5ccaa5956e9af17"
 
 # DMZ portal (Flask) — mirrors services/portal/requirements.txt
 python_runtime: "3.11"
@@ -10,7 +12,9 @@ flask_version: "3.0.3"
 werkzeug_version: "3.0.4"
 jinja2_version: "3.1.4"
 gunicorn_version: "22.0.0"
-nginx_apt_version: "1.22.1-9+deb12u1"
+# bookworm security-patched revision (apt revisions track bookworm-security, so
+# refresh this against `apt-cache madison nginx` when the box is rebuilt).
+nginx_apt_version: "1.22.1-9+deb12u11"
 
 # Admin bot (Stage 2)
 playwright_version: "1.47.0"

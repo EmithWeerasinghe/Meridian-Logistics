@@ -14,18 +14,26 @@
     line: "      <address>{{ meridian_hosts.defender }}</address>"
   notify: restart wazuh-agent
 
-- name: Assign the agent to its log-forwarding group
+- name: Remove any invalid bare <groups> element from the agent config
+  # Wazuh rejects <groups> as a direct child of <client> ("Invalid element:
+  # 'groups'"), which stops the agent from starting. Group membership is assigned
+  # on the manager instead (defender_manager puts dmz/internal agents in their
+  # groups and pushes the matching shared agent.conf).
   ansible.builtin.lineinfile:
     path: /var/ossec/etc/ossec.conf
-    regexp: "<groups>.*</groups>"
-    line: "    <groups>{{ 'dmz' if 'dmz' in group_names else 'internal' }}</groups>"
-    insertafter: "<client>"
+    regexp: '^\s*<groups>.*</groups>\s*$'
+    state: absent
   notify: restart wazuh-agent
-  # The manager pushes the matching shared agent.conf (log sources) to this group.
+
+- name: Install auditd (provides /etc/audit/rules.d and augenrules)
+  ansible.builtin.apt:
+    name: auditd
+    state: present
+    update_cache: true
 
 - name: Install the chain auditd rules (host-side detection sources)
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../services/defender/audit/meridian.rules"
+  ansible.builtin.template:
+    src: "{{ meridian_root }}/services/defender/audit/meridian.rules.j2"
     dest: /etc/audit/rules.d/meridian.rules
     mode: "0640"
   notify: reload auditd

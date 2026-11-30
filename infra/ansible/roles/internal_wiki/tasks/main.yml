@@ -1,24 +1,86 @@
 ---
-# DokuWiki (D2 provisional lean), pinned to dokuwiki_version.
-# Realistic internal documentation. Constraint: NO flags in the webroot
+# DokuWiki on the internal segment (D2 provisional lean), pinned to
+# dokuwiki_version. Realistic internal documentation served on port 80 (reachable
+# only from the DMZ via the pivot). Constraint: NO flags in the webroot
 # (asserted in internal_secrets).
 
-- name: Install PHP runtime (pinned)
+- name: Install web runtime (nginx + PHP, pinned)
   ansible.builtin.apt:
     name:
+      - "nginx={{ nginx_apt_version }}"
       - "php{{ php_apt_version }}-fpm"
       - "php{{ php_apt_version }}-xml"
+      - "php{{ php_apt_version }}-gd"
     state: present
+    update_cache: true
+
+- name: Ensure the DokuWiki webroot exists
+  ansible.builtin.file:
+    path: /var/www/dokuwiki
+    state: directory
+    mode: "0755"
 
 - name: Deploy DokuWiki (pinned tarball)
   ansible.builtin.unarchive:
     src: "https://download.dokuwiki.org/src/dokuwiki/dokuwiki-{{ dokuwiki_version }}.tgz"
-    dest: /var/www/
+    dest: /var/www/dokuwiki
     remote_src: true
-  # TODO(build): mirror and checksum the tarball; add nginx/php-fpm vhost.
+    extra_opts: ["--strip-components=1"]   # tarball top dir is versioned
+    creates: /var/www/dokuwiki/doku.php
 
 - name: Seed wiki pages
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../services/wiki/content/"
+    src: "{{ meridian_root }}/services/wiki/content/"
     dest: /var/www/dokuwiki/data/pages/
     mode: "0644"
+
+- name: Minimal DokuWiki config (skip the installer; open read-only)
+  ansible.builtin.copy:
+    dest: /var/www/dokuwiki/conf/local.php
+    content: |
+      <?php
+      $conf['title']  = 'Meridian Internal';
+      $conf['lang']   = 'en';
+      $conf['useacl'] = 0;
+    mode: "0644"
+
+- name: Remove the DokuWiki installer
+  ansible.builtin.file:
+    path: /var/www/dokuwiki/install.php
+    state: absent
+
+- name: Own the webroot to www-data
+  ansible.builtin.file:
+    path: /var/www/dokuwiki
+    state: directory
+    recurse: true
+    owner: www-data
+    group: www-data
+
+- name: Install the DokuWiki nginx vhost
+  ansible.builtin.template:
+    src: dokuwiki.nginx.j2
+    dest: /etc/nginx/sites-available/dokuwiki.conf
+    mode: "0644"
+  notify: reload nginx
+
+- name: Enable the vhost and drop the default
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/dokuwiki.conf
+    dest: /etc/nginx/sites-enabled/dokuwiki.conf
+    state: link
+
+- name: Remove the default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: reload nginx
+
+- name: Enable and start PHP-FPM and nginx
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - "php{{ php_apt_version }}-fpm"
+    - nginx

@@ -1,11 +1,18 @@
 # Brings up the three Meridian VMs on an isolated host-only VMware network and
-# hands each off to its Ansible playbook. Resource sizing comes from the profile
-# named by MERIDIAN_PROFILE (lite|full); see profiles/.
+# provisions each from inside the guest with ansible_local. Resource sizing comes
+# from the profile named by MERIDIAN_PROFILE (lite|full); see profiles/.
+#
+# Build-time internet: Vagrant's management NAT gives outbound access during
+# provisioning so ansible_local can install pinned packages. The final "seal"
+# step blocks that egress, so the finished VM reaches only the isolated
+# 10.10.10.0/24 segment (verified by tests/test_boot.py).
 
 require "yaml"
 
-PROFILE = ENV.fetch("MERIDIAN_PROFILE", "lite")
-profile = YAML.load_file(File.join(__dir__, "profiles", "#{PROFILE}.yml"))
+PROFILE    = ENV.fetch("MERIDIAN_PROFILE", "lite")
+profile    = YAML.load_file(File.join(__dir__, "profiles", "#{PROFILE}.yml"))
+REPO_ROOT  = File.expand_path("../..", __dir__)   # infra/vagrant -> repo root
+BUILD_ROOT = ENV["MERIDIAN_BUILD_ROOT"]           # keep VM clones off C: when set
 
 # Static addressing on the isolated segment (docs/DESIGN.md §4.3).
 HOSTS = {
@@ -17,7 +24,14 @@ HOSTS = {
 Vagrant.configure("2") do |config|
   config.vm.box = "meridian/debian12"
   config.vm.box_check_update = false
+  # The base box ships the Vagrant insecure key; insert_key swaps in a per-VM key
+  # on first boot (and keeps `vagrant ssh -c` working for the test scripts).
   config.ssh.insert_key = true
+
+  # The whole project is shared into each guest so ansible_local can provision
+  # from it: the roles reference services/, artifacts/out/, etc. relative to the
+  # repo root, exactly as the host-side Ansible did.
+  config.vm.synced_folder REPO_ROOT, "/opt/meridian"
 
   HOSTS.each do |name, spec|
     config.vm.define name do |node|
@@ -28,16 +42,42 @@ Vagrant.configure("2") do |config|
         v.memory = profile[name]["memory"]
         v.cpus   = profile[name]["cpus"]
         v.gui    = false
+        v.clone_directory = File.join(BUILD_ROOT, "vms") if BUILD_ROOT
       end
 
-      # Provision the last-defined VM last so Ansible can run against the group.
-      if name == HOSTS.keys.last
-        node.vm.provision "ansible" do |a|
-          a.playbook       = "../ansible/site.yml"
-          a.inventory_path = "../ansible/inventory/hosts.yml"
-          a.limit          = "all"
-        end
+      # Generate the seed-derived artifacts in-guest before Ansible runs, so the
+      # roles can both copy them (pcap, vault, polyglot, git repo, flags) and load
+      # secrets.generated.yml as extra_vars. Idempotent across the three VMs.
+      node.vm.provision "gen-artifacts", type: "shell", run: "once",
+                        path: "gen-artifacts.sh"
+
+      # Install the pinned ansible-core ourselves: Debian 12 is PEP 668
+      # externally-managed, so Vagrant's own pip bootstrap for ansible_local
+      # fails. ansible_local below then runs with install=false.
+      node.vm.provision "bootstrap-ansible", type: "shell",
+                        path: "bootstrap-ansible.sh",
+                        env: { "ANSIBLE_CORE_VERSION" => ENV.fetch("ANSIBLE_CORE_VERSION", "2.17.5") }
+
+      # Provision this guest with its own role set (ansible_local, connection local).
+      node.vm.provision "ansible_local" do |a|
+        a.provisioning_path = "/opt/meridian/infra/ansible"
+        a.playbook          = "site.yml"
+        a.install           = false   # ansible-core pre-installed by bootstrap-ansible
+        a.compatibility_mode = "2.0"  # don't fall back to 1.8 (version parse of core)
+        a.limit             = name
+        # Real, seed-derived secrets for the portal, accounts, vault and flags.
+        # Written by gen-artifacts.sh above (placeholders in the roles otherwise).
+        a.extra_vars        = "/opt/meridian/artifacts/out/secrets.generated.yml"
+        a.groups = {
+          "dmz"      => ["meridian-dmz"],
+          "internal" => ["meridian-internal"],
+          "defender" => ["meridian-defender"],
+        }
       end
+
+      # Remove build-time internet: runs last, after Ansible.
+      node.vm.provision "shell", name: "seal-internet", run: "once",
+                        path: "seal-internet.sh"
     end
   end
 end

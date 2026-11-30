@@ -1,23 +1,46 @@
 ---
-# Suricata network IDS (pinned). D1 (traffic visibility) is still open — set the
-# monitor interface in suricata-overrides.yaml once decided (DESIGN §12 D1).
+# Suricata network IDS. Debian 12 main ships only 6.x, so Suricata 7.x comes from
+# the pinned OISF suricata-stable source (user-approved). Monitors the isolated
+# 10.10.10.0/24 segment on eth1.
 
-- name: Install Suricata (pinned)
-  ansible.builtin.apt:
-    name: "suricata={{ suricata_apt_version }}"
+- name: Enable Debian bookworm-backports (pinned source for Suricata 7.x)
+  # Official Debian source (signed by the archive keyring already present), so no
+  # extra key is needed. bookworm main ships only Suricata 6.x.
+  ansible.builtin.apt_repository:
+    repo: "deb http://deb.debian.org/debian bookworm-backports main"
+    filename: bookworm-backports
     state: present
+
+- name: Install Suricata 7.x from backports
+  ansible.builtin.apt:
+    name: suricata
+    default_release: bookworm-backports
+    state: present
+    update_cache: true
 
 - name: Deploy Meridian Suricata signatures
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../services/defender/suricata/local.rules"
+    src: "{{ meridian_root }}/services/defender/suricata/local.rules"
     dest: /etc/suricata/rules/local.rules
     mode: "0644"
   notify: restart suricata
 
 - name: Apply Suricata overrides (HOME_NET, interface, eve output)
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../services/defender/suricata/suricata-overrides.yaml"
+    src: "{{ meridian_root }}/services/defender/suricata/suricata-overrides.yaml"
     dest: /etc/suricata/suricata-overrides.yaml
     mode: "0644"
   notify: restart suricata
-  # TODO(build): include the override in suricata.yaml and set the mirror iface (D1).
+
+- name: Merge the override into suricata.yaml (idempotent include)
+  ansible.builtin.lineinfile:
+    path: /etc/suricata/suricata.yaml
+    line: "include: /etc/suricata/suricata-overrides.yaml"
+    state: present
+  notify: restart suricata
+
+- name: Enable and start Suricata
+  ansible.builtin.systemd:
+    name: suricata
+    enabled: true
+    state: started

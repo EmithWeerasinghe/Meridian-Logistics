@@ -29,7 +29,7 @@
 
 - name: Deploy portal source
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../services/portal/"
+    src: "{{ meridian_root }}/services/portal/"
     dest: /opt/portal/
     owner: portal
     group: portal

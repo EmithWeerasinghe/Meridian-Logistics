@@ -12,6 +12,12 @@
       - chrony
       - curl
       - nftables
+      # acl: lets Ansible grant an unprivileged become_user (e.g. portal) access
+      # to its temp files via setfacl, instead of an unsupported chmod ACL mode.
+      - acl
+      # python3-passlib: ansible-core 2.17's password_hash filter requires passlib
+      # (it no longer falls back to the deprecated stdlib crypt).
+      - python3-passlib
     state: present
     update_cache: true
 
@@ -22,4 +28,12 @@
     dest: /etc/nftables.conf
     mode: "0644"
   notify: reload nftables
-  # TODO(build): add nftables.conf.j2 to templates/ with per-host rules.
+
+- name: Enable and start nftables so the policy loads on every boot
+  # nftables.service ships disabled on Debian; without this the filter table is
+  # gone after a reboot (the seal's egress table is separate). seal.service is
+  # ordered After=nftables.service, so it re-adds its table after this loads.
+  ansible.builtin.systemd:
+    name: nftables
+    enabled: true
+    state: started

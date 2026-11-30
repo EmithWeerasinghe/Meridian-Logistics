@@ -6,13 +6,13 @@
 
 <decoder name="meridian-portal-fields">
   <parent>meridian-portal</parent>
-  <pcre2>event=(\S+)\s+outcome=(\S+)</pcre2>
+  <regex type="pcre2">event=(\S+)\s+outcome=(\S+)</regex>
   <order>mp_event,mp_outcome</order>
 </decoder>
 
 <decoder name="meridian-portal-src">
   <parent>meridian-portal</parent>
-  <pcre2>src=(\d+\.\d+\.\d+\.\d+)</pcre2>
+  <regex type="pcre2">src=(\d+\.\d+\.\d+\.\d+)</regex>
   <order>srcip</order>
 </decoder>
 

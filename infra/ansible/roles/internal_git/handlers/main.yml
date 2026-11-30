@@ -1,0 +1,7 @@
+---
+- name: restart gitea
+  ansible.builtin.systemd:
+    name: gitea
+    state: restarted
+    enabled: true
+    daemon_reload: true

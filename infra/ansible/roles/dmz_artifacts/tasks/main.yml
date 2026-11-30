@@ -12,7 +12,7 @@
 
 - name: Place the generated capture
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/out/sync.pcap"
+    src: "{{ meridian_root }}/artifacts/out/sync.pcap"
     dest: "/var/backups/ops/sync-{{ ansible_date_time.date | default('20260101') }}.pcap"
     mode: "0640"
 
@@ -26,7 +26,7 @@
 
 - name: Plant the polyglot image (Stage 3; hides a ZIP breadcrumb)
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../artifacts/out/polyglot.gif"
+    src: "{{ meridian_root }}/artifacts/out/polyglot.gif"
     dest: /opt/portal/instance/uploads/shipment-label-template.gif
     owner: portal
     group: portal

@@ -1,0 +1,23 @@
+## Meridian chain host auditing (rendered per host from meridian.rules.j2).
+## Tags the events the Wazuh rules (local_rules.xml) key on. Watches are emitted
+## only for paths that exist on the given host, so augenrules --load does not
+## fail with "No such file or directory" on a watch for another host's path.
+
+# Stage 3 — shells spawned by the web stack (gunicorn/python3 -> sh)
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/dash -F key=meridian_exec
+-a always,exit -F arch=b64 -S execve -F exe=/bin/sh     -F key=meridian_exec
+{% if 'dmz' in group_names %}
+
+# Stage 4 — reads of the backup capture (dmz)
+-w /var/backups/ops -p r -k meridian_file
+{% endif %}
+{% if 'internal' in group_names %}
+
+# Stage 6 — reads of the infra checkout (internal)
+-w /opt/src/meridian-infra -p r -k meridian_file
+# Stage 7 — vault unlock wrapper execution (internal)
+-w /opt/vault/unlock.py -p x -k meridian_exec
+{% endif %}
+
+# Stage 8 — any execve running as root (catches PATH-hijacked binaries)
+-a always,exit -F arch=b64 -S execve -F euid=0 -F key=meridian_exec

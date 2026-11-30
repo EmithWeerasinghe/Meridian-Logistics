@@ -15,7 +15,7 @@
 
 - name: Deploy admin bot source
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../services/adminbot/"
+    src: "{{ meridian_root }}/services/adminbot/"
     dest: /opt/adminbot/
     owner: adminbot
     group: adminbot
@@ -47,7 +47,7 @@
 
 - name: Install the bot service and timer
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../services/adminbot/{{ item }}"
+    src: "{{ meridian_root }}/services/adminbot/{{ item }}"
     dest: "/etc/systemd/system/{{ item }}"
     mode: "0644"
   loop:
