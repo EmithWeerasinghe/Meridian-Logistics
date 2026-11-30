@@ -1,0 +1,23 @@
+---
+# Suricata network IDS (pinned). D1 (traffic visibility) is still open — set the
+# monitor interface in suricata-overrides.yaml once decided (DESIGN §12 D1).
+
+- name: Install Suricata (pinned)
+  ansible.builtin.apt:
+    name: "suricata={{ suricata_apt_version }}"
+    state: present
+
+- name: Deploy Meridian Suricata signatures
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/defender/suricata/local.rules"
+    dest: /etc/suricata/rules/local.rules
+    mode: "0644"
+  notify: restart suricata
+
+- name: Apply Suricata overrides (HOME_NET, interface, eve output)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/defender/suricata/suricata-overrides.yaml"
+    dest: /etc/suricata/suricata-overrides.yaml
+    mode: "0644"
+  notify: restart suricata
+  # TODO(build): include the override in suricata.yaml and set the mirror iface (D1).

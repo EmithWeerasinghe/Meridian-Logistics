@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Review queue — Meridian Logistics{% endblock %}
+{% block content %}
+<h1>Supervisor review queue</h1>
+<p>New handling notes awaiting review. <a href="{{ url_for('admin_dashboard') }}">Operations dashboard &rarr;</a></p>
+
+<div class="panel">
+  {% for n in notes %}
+    <div class="note">
+      {# Stored XSS sink: the body is rendered as trusted internal content.
+         This is the only place a note is emitted unescaped. #}
+      <div>{{ n['body'] | safe }}</div>
+      <div class="meta">{{ n['author'] }} &middot; shipment {{ n['shipment_code'] }} &middot; {{ n['created_at'] }}</div>
+    </div>
+  {% else %}
+    <p style="color:var(--muted)">No notes awaiting review.</p>
+  {% endfor %}
+</div>
+{% endblock %}

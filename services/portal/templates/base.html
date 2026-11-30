@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Meridian Logistics{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+</head>
+<body>
+  <!-- ops: legacy portal backup still live at /static/legacy/portal_login.py.bak — remove before launch -->
+  <header class="site-header">
+    <div class="brand"><a href="{{ url_for('index') }}">Meridian Logistics</a></div>
+    <nav>
+      <a href="{{ url_for('track') }}">Track</a>
+      {% if session.get('role') == 'agent' %}<a href="{{ url_for('portal') }}">Partner Portal</a>{% endif %}
+      {% if session.get('role') == 'admin' %}<a href="{{ url_for('admin_review') }}">Review Queue</a>{% endif %}
+      {% if session.get('user') %}
+        <a href="{{ url_for('logout') }}">Sign out</a>
+      {% else %}
+        <a href="{{ url_for('login') }}">Sign in</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer class="site-footer">
+    <p>&copy; 2026 Meridian Logistics, Inc. &middot; Freight and last-mile delivery across North America. &middot; Operations support: 1-800-555-0137</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,62 @@
+---
+# Stage 2: the headless supervisor review bot on a 60s timer.
+# Credentials match the portal's staff record (loaded from chain.yml at build).
+
+- name: Define admin bot settings (overridden from chain.yml at build)
+  ansible.builtin.set_fact:
+    portal_admin_user: "{{ portal_admin_user | default('s.whitfield') }}"
+    portal_admin_password: "{{ portal_admin_password | default('change-me-in-build') }}"
+
+- name: Create the adminbot service account
+  ansible.builtin.user:
+    name: adminbot
+    system: true
+    shell: /usr/sbin/nologin
+
+- name: Deploy admin bot source
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/adminbot/"
+    dest: /opt/adminbot/
+    owner: adminbot
+    group: adminbot
+    mode: "0750"
+
+- name: Install bot dependencies into a venv (pinned)
+  ansible.builtin.pip:
+    requirements: /opt/adminbot/requirements.txt
+    virtualenv: /opt/adminbot/.venv
+    virtualenv_command: python3 -m venv
+
+- name: Install the Chromium browser for Playwright
+  ansible.builtin.command:
+    cmd: /opt/adminbot/.venv/bin/python -m playwright install chromium
+    creates: /home/adminbot/.cache/ms-playwright
+  become_user: adminbot
+  # TODO(build): mirror the browser bundle locally for the isolated network.
+
+- name: Write the bot environment file
+  ansible.builtin.copy:
+    dest: /opt/adminbot/adminbot.env
+    owner: adminbot
+    group: adminbot
+    mode: "0640"
+    content: |
+      PORTAL_URL=http://{{ meridian_hosts.dmz }}
+      PORTAL_ADMIN_USER={{ portal_admin_user }}
+      PORTAL_ADMIN_PASSWORD={{ portal_admin_password }}
+
+- name: Install the bot service and timer
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/adminbot/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - adminbot.service
+    - adminbot.timer
+
+- name: Enable the review timer
+  ansible.builtin.systemd:
+    name: adminbot.timer
+    enabled: true
+    state: started
+    daemon_reload: true

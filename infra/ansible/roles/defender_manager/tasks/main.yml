@@ -1,0 +1,57 @@
+---
+# Wazuh single-node (D3 decision: Wazuh fits Lite mode; see services/defender/README).
+# Manager + indexer + dashboard on one host, capped for the Lite budget (~5 GB).
+
+- name: Install Wazuh single-node (pinned)
+  ansible.builtin.debug:
+    msg: "Install wazuh-manager/indexer/dashboard {{ wazuh_version }} from the pinned, mirrored repo."
+  # TODO(build): use the Wazuh pinned apt repo or the offline installer.
+
+- name: Cap the indexer heap for Lite mode
+  ansible.builtin.lineinfile:
+    path: /etc/wazuh-indexer/jvm.options
+    regexp: "^-Xm[sx]"
+    line: "{{ item }}"
+  loop: ["-Xms1g", "-Xmx1g"]
+  # TODO(build): also cap index retention (ISM) to the Lite-mode window (§6.3).
+
+- name: Deploy Meridian decoders and rules
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/defender/wazuh/{{ item.src }}"
+    dest: "/var/ossec/etc/{{ item.dest }}"
+    owner: wazuh
+    group: wazuh
+    mode: "0640"
+  loop:
+    - { src: local_decoder.xml, dest: decoders/local_decoder.xml }
+    - { src: local_rules.xml,   dest: rules/local_rules.xml }
+  notify: restart wazuh-manager
+
+- name: Deploy shared agent configs (log forwarding per group)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/defender/wazuh/agent-{{ item }}.conf"
+    dest: "/var/ossec/etc/shared/{{ item }}/agent.conf"
+    mode: "0640"
+  loop: [dmz, internal]
+  # TODO(build): create the `dmz` and `internal` agent groups and assign hosts.
+
+- name: Tail the replay directory (defender-only mode)
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} meridian replay -->"
+    insertbefore: "</ossec_config>"
+    block: |
+      <localfile>
+        <log_format>syslog</log_format>
+        <location>/var/log/meridian-replay/*.log</location>
+      </localfile>
+  notify: restart wazuh-manager
+
+- name: Install the dataset and replay tool
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/defender/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: dataset/,          dest: /opt/meridian/dataset/, mode: "0644" }
+    - { src: replay/replay.sh,  dest: /opt/meridian/replay/replay.sh, mode: "0755" }

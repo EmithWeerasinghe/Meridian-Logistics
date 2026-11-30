@@ -1,0 +1,26 @@
+====== Infrastructure overview ======
+
+The internal segment hosts three services behind the DMZ. Nothing here is
+reachable from outside without going through the partner portal host first.
+
+===== Hosts =====
+
+  * **meridian-internal** — this host. Runs the wiki, the git server, and the
+    nightly sync job.
+  * **meridian-dmz** — the public partner portal. Terminates external traffic.
+  * **meridian-defender** — monitoring (Wazuh + Suricata).
+
+===== Services =====
+
+  * **Wiki** — DokuWiki (this site).
+  * **Git** — Gitea at http://meridian-internal:3000. Primary repo:
+    **meridian-infra** (deployment automation).
+  * **Sync** — a nightly job mirrors build artifacts from the DMZ to
+    ''/srv/staging''. This still runs over the legacy FTP transport; migrating
+    it to SFTP is tracked in SEC-231.
+
+===== Housekeeping =====
+
+The ''meridian-infra'' repo was audited in August (SEC-214) after a deploy
+credential was found hardcoded in a script. Credentials now live in the
+encrypted ops store. Rotate service accounts quarterly.

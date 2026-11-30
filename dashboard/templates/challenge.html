@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Stage {{ s.id }} — Meridian Logistics{% endblock %}
+{% set hint_label = {0:'Nudge', 1:'Technique', 2:'Close'} %}
+{% block content %}
+<p class="crumb"><a href="{{ url_for('dashboard') }}">← Stages</a></p>
+
+<div class="card">
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="num" style="width:44px;height:44px;font-size:17px">{{ '✓' if solved else s.id }}</div>
+    <div>
+      <div class="section-title" style="margin:0">Stage {{ s.id }}</div>
+      <h1 style="font-size:22px">{{ s.title }}</h1>
+    </div>
+    <span class="spacer" style="flex:1"></span>
+    {% if s.flag %}
+      <span class="status {{ 'completed' if solved else 'available' }}">
+        {% if solved %}{{ icon('check','ic') }} {{ s.flag }} captured{% else %}{{ icon('flag','ic') }} {{ s.flag }} flag{% endif %}
+      </span>
+    {% else %}
+      <span class="status {{ status }}">{{ icon('dot','ic') }} intermediate step</span>
+    {% endif %}
+  </div>
+
+  <p class="brief" style="margin-top:16px">{{ s.brief }}</p>
+  {% if status == 'locked' %}
+    <p class="muted" style="margin-top:12px">{{ icon('lock') }} This stage normally follows an earlier flag. You can still read it and its hints.</p>
+  {% endif %}
+</div>
+
+<div class="card" id="hints">
+  <div class="section-title">Hints</div>
+  {% if revealed == 0 %}
+    <p class="muted">No hints shown. Hint 1 is a nudge with no spoiler.</p>
+  {% endif %}
+  {% for h in s.hints[:revealed] %}
+    <div class="hint-item"><div class="lbl">Hint {{ loop.index }} · {{ hint_label[loop.index0] }}</div>{{ h }}</div>
+  {% endfor %}
+  {% if revealed < s.hints|length %}
+    <form method="post" action="{{ url_for('reveal_hint', stage_id=s.id) }}" style="margin-top:14px">
+      <button class="btn secondary" type="submit">{{ icon('bulb') }} Show hint {{ revealed + 1 }} of {{ s.hints|length }}</button>
+    </form>
+  {% else %}
+    <p class="muted" style="margin-top:10px">All hints shown.</p>
+  {% endif %}
+</div>
+
+{% if s.flag %}
+<div class="card">
+  <div class="section-title">Submit the {{ s.flag }} flag</div>
+  <form method="post" action="{{ url_for('submit') }}">
+    <input type="hidden" name="stage" value="{{ s.id }}">
+    <label class="field">
+      <span class="sr-only" style="position:absolute;left:-9999px">{{ s.flag }} flag value</span>
+      <input type="text" name="flag" placeholder="MERIDIAN{...}" autocomplete="off" {{ 'disabled' if solved }}>
+      <button class="btn" type="submit" {{ 'disabled' if solved }}>Submit</button>
+    </label>
+  </form>
+  {% if solved %}<p class="ok" style="margin-top:10px">{{ icon('check') }} Captured. Nothing more to submit here.</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="nav-stage">
+  {% if prev_id %}<a href="{{ url_for('challenge', stage_id=prev_id) }}">← Stage {{ prev_id }}</a>{% else %}<span></span>{% endif %}
+  {% if next_id %}<a href="{{ url_for('challenge', stage_id=next_id) }}">Stage {{ next_id }} →</a>{% endif %}
+</div>
+{% endblock %}

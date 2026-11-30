@@ -1,0 +1,129 @@
+---
+# Stages 5-7: accounts, the user flag, and the gated secret chain on
+# meridian-internal. Binding controls (DESIGN §7.5):
+#   F4  /opt/vault is 0700 ops-deploy  -> svc-sync cannot skip to svc-admin.
+#   F5  no privesc groups; sudoers limited to svc-admin; helper target not writable.
+# Account passwords, flags, and the vault PIN derive from the build seed
+# (loaded from artifacts/out/secrets.generated.yml by the internal playbook).
+
+- name: Create chain accounts
+  ansible.builtin.user:
+    name: "{{ item }}"
+    shell: /bin/bash
+    groups: []          # F5: no docker/lxd/disk/adm/sudo
+    append: false
+  loop: [svc-sync, ops-deploy, svc-admin]
+
+- name: Set chain account passwords (from the build seed)
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    password: "{{ item.pw | password_hash('sha512') }}"
+  loop:
+    - { name: svc-sync,   pw: "{{ svc_sync_password }}" }
+    - { name: ops-deploy, pw: "{{ ops_deploy_password }}" }
+    - { name: svc-admin,  pw: "{{ svc_admin_password }}" }
+  no_log: true
+
+- name: Place the user flag (Stage 5 / S-09)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/out/user.txt"
+    dest: /home/svc-sync/user.txt
+    owner: svc-sync
+    group: svc-sync
+    mode: "0640"
+
+# Stage 6 lives on the git host (internal_git). The standalone XOR blob is
+# retired as of DESIGN v1.1 and is no longer planted.
+
+- name: Place the AES-CTR vault (Stage 7 / S-13, S-14), gated to ops-deploy
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/out/{{ item }}"
+    dest: "/opt/vault/{{ item }}"
+    owner: ops-deploy
+    group: ops-deploy
+    mode: "0600"
+  loop: [secrets.bin, unlock.py]
+
+- name: Lock the vault directory to ops-deploy (F4)
+  ansible.builtin.file:
+    path: /opt/vault
+    state: directory
+    owner: ops-deploy
+    group: ops-deploy
+    mode: "0700"
+
+- name: Install the sudo maintenance helper (Stage 8 / S-16)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/sudo-helper/meridian-maint"
+    dest: /usr/local/bin/meridian-maint
+    owner: root
+    group: root
+    mode: "0755"       # root-owned, not writable by svc-admin (F5)
+
+- name: Seed a config directory for the helper to archive
+  ansible.builtin.copy:
+    dest: /etc/meridian/notes.conf
+    content: |
+      service=meridian
+      env=internal
+    mode: "0644"
+  # Real input for the backup; contains no secrets or flags.
+
+- name: Grant svc-admin the helper via sudo (F5: restricted to svc-admin)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/sudo-helper/meridian-maint.sudoers"
+    dest: /etc/sudoers.d/meridian-maint
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Place the root flag (Stage 8 / S-17)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/out/root.txt"
+    dest: /root/root.txt
+    owner: root
+    group: root
+    mode: "0600"       # no readable flag store: root-only
+
+# --- Stage 8: assert the sudo helper is the ONLY route to root ---
+
+- name: Stat the root flag and the helper
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: root_paths
+  loop:
+    - /root/root.txt
+    - /usr/local/bin/meridian-maint
+
+- name: Assert the flag is root-only and the helper is not attacker-writable
+  ansible.builtin.assert:
+    that:
+      - root_paths.results[0].stat.pw_name == 'root'
+      - not root_paths.results[0].stat.rgrp and not root_paths.results[0].stat.roth
+      - root_paths.results[1].stat.pw_name == 'root'
+      - not root_paths.results[1].stat.wgrp and not root_paths.results[1].stat.woth
+    fail_msg: "Stage 8: root flag is readable, or the helper is writable by non-root."
+
+- name: Assert no directory in root's PATH is group/other-writable (no PATH shortcut)
+  ansible.builtin.shell: >
+    for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+      [ -d "$d" ] && find "$d" -maxdepth 0 -perm -0022 -printf '%p %m\n';
+    done
+  register: writable_pathdirs
+  changed_when: false
+  failed_when: writable_pathdirs.stdout | length > 0
+
+- name: Assert svc-admin has no general sudo or privesc group (no password route)
+  ansible.builtin.command: id -nG svc-admin
+  register: svc_admin_groups
+  changed_when: false
+  failed_when: >
+    svc_admin_groups.stdout.split()
+    | select('in', ['sudo', 'admin', 'wheel', 'docker', 'lxd', 'disk', 'adm'])
+    | list | length > 0
+
+- name: Assert no flags live in the webroot (constraint)
+  ansible.builtin.shell: >
+    grep -rIl 'MERIDIAN{' /var/www /var/lib/gitea /opt/src 2>/dev/null; true
+  register: webroot_flags
+  changed_when: false
+  failed_when: webroot_flags.stdout | length > 0

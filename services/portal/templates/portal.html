@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Partner portal — Meridian Logistics{% endblock %}
+{% block content %}
+<h1>Welcome back, {{ session.get('display', session['user']) }}</h1>
+<p>Active shipments assigned to your region. Open a shipment to review details
+and add handling notes for the operations team.</p>
+
+<div class="panel">
+  <table>
+    <thead><tr><th>Tracking</th><th>Status</th><th>Lane</th><th>ETA</th></tr></thead>
+    <tbody>
+      {% for s in shipments %}
+      <tr>
+        <td><a href="{{ url_for('shipment', code=s['code']) }}">{{ s['code'] }}</a></td>
+        <td><span class="status">{{ s['status'] }}</span></td>
+        <td>{{ s['origin'] }} &rarr; {{ s['destination'] }}</td>
+        <td>{{ s['eta'] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

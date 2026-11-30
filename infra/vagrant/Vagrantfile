@@ -1,0 +1,43 @@
+# Brings up the three Meridian VMs on an isolated host-only VMware network and
+# hands each off to its Ansible playbook. Resource sizing comes from the profile
+# named by MERIDIAN_PROFILE (lite|full); see profiles/.
+
+require "yaml"
+
+PROFILE = ENV.fetch("MERIDIAN_PROFILE", "lite")
+profile = YAML.load_file(File.join(__dir__, "profiles", "#{PROFILE}.yml"))
+
+# Static addressing on the isolated segment (docs/DESIGN.md §4.3).
+HOSTS = {
+  "meridian-dmz"      => { ip: "10.10.10.10", playbook: "dmz" },
+  "meridian-internal" => { ip: "10.10.10.20", playbook: "internal" },
+  "meridian-defender" => { ip: "10.10.10.30", playbook: "defender" },
+}
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "meridian/debian12"
+  config.vm.box_check_update = false
+  config.ssh.insert_key = true
+
+  HOSTS.each do |name, spec|
+    config.vm.define name do |node|
+      node.vm.hostname = name
+      node.vm.network "private_network", ip: spec[:ip]
+
+      node.vm.provider "vmware_desktop" do |v|
+        v.memory = profile[name]["memory"]
+        v.cpus   = profile[name]["cpus"]
+        v.gui    = false
+      end
+
+      # Provision the last-defined VM last so Ansible can run against the group.
+      if name == HOSTS.keys.last
+        node.vm.provision "ansible" do |a|
+          a.playbook       = "../ansible/site.yml"
+          a.inventory_path = "../ansible/inventory/hosts.yml"
+          a.limit          = "all"
+        end
+      end
+    end
+  end
+end

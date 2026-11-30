@@ -1,0 +1,21 @@
+====== Meridian Internal Wiki ======
+
+Welcome to the operations wiki for the Meridian internal network. This is the
+home for runbooks, onboarding material, and service documentation.
+
+===== Quick links =====
+
+  * [[infrastructure|Infrastructure overview]]
+  * [[runbooks|Operational runbooks]]
+  * [[onboarding|New engineer onboarding]]
+
+===== Contacts =====
+
+| Area            | Owner            |
+| Infrastructure  | Priya Nair       |
+| Deployments     | Marcus Feld      |
+| CI / tooling    | Dana Okafor      |
+| Team lead       | Sam Whitfield    |
+
+Please keep pages up to date. Do not store credentials in the wiki — service
+secrets belong in the encrypted config in the **meridian-infra** repository.

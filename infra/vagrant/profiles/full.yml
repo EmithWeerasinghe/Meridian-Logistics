@@ -1,0 +1,10 @@
+# Full mode — more headroom than Lite; still three VMs on one host.
+meridian-dmz:
+  memory: 2048
+  cpus: 2
+meridian-internal:
+  memory: 3072
+  cpus: 2
+meridian-defender:
+  memory: 8192
+  cpus: 4

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — Meridian Logistics{% endblock %}
+{% block content %}
+<h1>{{ code }}</h1>
+<p>{{ msg }}</p>
+<p><a href="{{ url_for('index') }}">Return home</a></p>
+{% endblock %}

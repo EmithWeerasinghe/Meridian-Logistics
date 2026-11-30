@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Track a shipment — Meridian Logistics{% endblock %}
+{% block content %}
+<h1>Track a shipment</h1>
+<form class="panel" method="post" action="{{ url_for('track') }}">
+  <label for="code">Tracking number</label>
+  <input type="text" id="code" name="code" value="{{ code }}" placeholder="e.g. MRD-48213" autocomplete="off">
+  <button type="submit">Track</button>
+</form>
+
+{% if code and not result %}
+  <p class="alert">No shipment found for “{{ code }}”. Check the number and try again.</p>
+{% elif result %}
+<div class="panel">
+  <h3>{{ result['code'] }} <span class="status">{{ result['status'] }}</span></h3>
+  <table>
+    <tr><th>Origin</th><td>{{ result['origin'] }}</td></tr>
+    <tr><th>Destination</th><td>{{ result['destination'] }}</td></tr>
+    <tr><th>Estimated delivery</th><td>{{ result['eta'] }}</td></tr>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

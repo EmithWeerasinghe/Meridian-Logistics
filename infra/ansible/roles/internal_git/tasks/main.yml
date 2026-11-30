@@ -1,0 +1,38 @@
+---
+# Gitea (D2 provisional lean) plus the meridian-infra repository, which carries
+# the Stage 6 material: a believable engineering history, the ops-deploy
+# credential committed then removed, and config/ops.enc (weak-KDF AES-CTR).
+# svc-sync (the pivot user) can read the checkout and run `git log`.
+#
+# DESIGN v1.1: git is load-bearing for Stage 6 (supersedes the retired XOR blob).
+# svc-admin's vault stays gated in /opt/vault (F4), so no stage is skipped.
+
+- name: Install Gitea binary (pinned)
+  ansible.builtin.get_url:
+    url: "https://dl.gitea.com/gitea/{{ gitea_version }}/gitea-{{ gitea_version }}-linux-amd64"
+    dest: /usr/local/bin/gitea
+    mode: "0755"
+  # TODO(build): verify the published .sha256; mirror for the isolated network.
+
+- name: Deploy Gitea config
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../../services/git/app.ini.j2"
+    dest: /etc/gitea/app.ini
+    mode: "0640"
+  # TODO(build): add gitea user/service, then adopt the repo below for the web UI.
+
+- name: Deploy the meridian-infra developer checkout
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/out/meridian-infra/"
+    dest: /opt/src/meridian-infra/
+    mode: preserve
+
+- name: Make the checkout readable to the pivot user (Stage 6 input)
+  ansible.builtin.file:
+    path: /opt/src/meridian-infra
+    state: directory
+    recurse: true
+    owner: root
+    mode: u=rwX,g=rX,o=rX
+  # svc-sync lands here after the pivot and recovers ops-deploy from history
+  # or by decrypting config/ops.enc.

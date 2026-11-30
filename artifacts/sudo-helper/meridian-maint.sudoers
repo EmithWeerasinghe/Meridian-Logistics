@@ -1,0 +1,11 @@
+# Stage 8 grant. svc-admin may run the backup helper as root without a password.
+# Validated with `visudo -cf` before install.
+#
+# Intentional weakness: env_reset is disabled for this command, so the caller's
+# PATH is inherited and the helper's bare `tar`/`gzip` calls are hijackable.
+# Control F5: the grant is limited to svc-admin and to this single command — no
+# general sudo, no password route — and the helper and real binaries are
+# root-owned and not writable.
+Cmnd_Alias MERIDIAN_MAINT = /usr/local/bin/meridian-maint
+Defaults!MERIDIAN_MAINT !env_reset
+svc-admin ALL=(root) NOPASSWD: MERIDIAN_MAINT

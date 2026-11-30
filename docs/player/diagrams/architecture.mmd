@@ -1,0 +1,12 @@
+%% Network architecture — the three VMs on the isolated segment.
+flowchart TB
+  op["Operator workstation<br/>10.10.10.1"]
+  subgraph seg["Isolated segment — 10.10.10.0/24 (no internet)"]
+    dmz["meridian-dmz<br/>10.10.10.10<br/>web portal (perimeter)"]
+    int["meridian-internal<br/>10.10.10.20<br/>wiki, git, services"]
+    def["meridian-defender<br/>10.10.10.30<br/>monitoring + network IDS"]
+  end
+  op -->|"HTTP"| dmz
+  dmz -->|"pivot"| int
+  dmz -. "host + network logs" .-> def
+  int -. "host logs" .-> def

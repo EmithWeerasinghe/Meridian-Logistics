@@ -1,0 +1,25 @@
+# In-VM software versions, pinned. Toolchain pins live in /versions.env.
+# apt-managed versions must be validated against the pinned Debian point
+# release (see debian_version) before the first build.
+
+debian_version: "12.8"
+
+# DMZ portal (Flask) — mirrors services/portal/requirements.txt
+python_runtime: "3.11"
+flask_version: "3.0.3"
+werkzeug_version: "3.0.4"
+jinja2_version: "3.1.4"
+gunicorn_version: "22.0.0"
+nginx_apt_version: "1.22.1-9+deb12u1"
+
+# Admin bot (Stage 2)
+playwright_version: "1.47.0"
+
+# Internal services (D2 provisional lean)
+gitea_version: "1.22.3"
+dokuwiki_version: "2024-02-06b"
+php_apt_version: "8.2"
+
+# Defender (D3 provisional lean: Wazuh)
+wazuh_version: "4.9.0"
+suricata_apt_version: "1:7.0.6-1"

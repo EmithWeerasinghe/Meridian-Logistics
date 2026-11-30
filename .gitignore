@@ -1,0 +1,43 @@
+# Build output and VM state
+infra/packer/output/
+infra/packer/packer_cache/
+*.box
+infra/vagrant/.vagrant/
+*.vmdk
+*.vmx
+*.vmsd
+*.nvram
+*.log
+# ...but keep the authored defender sample dataset (offline/replay fixtures, no secrets).
+!services/defender/dataset/*.log
+
+# Generated CTF artifacts and real secret material (assigned at build time).
+# Only the *.example.* templates are tracked.
+artifacts/out/
+**/secrets.bin
+**/creds.enc
+**/*.pcap
+flags.yml
+artifacts/chain.yml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime data — local app/progress databases and instance folders
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Build-time derived secrets (also covered by artifacts/out/)
+**/secrets.generated.yml
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

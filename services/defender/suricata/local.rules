@@ -1,0 +1,18 @@
+# Meridian Logistics — Suricata rules for the network-visible stages.
+# sids 1000001+. Signatures are referenced by name in the Wazuh rules
+# (local_rules.xml) so eve.json alerts raise the matching Wazuh alert.
+
+# Stage 1 — SQLi auth-bypass against the portal login (HTTP POST body).
+alert http any any -> $HOME_NET any (msg:"MERIDIAN SQLi login bypass"; flow:to_server,established; http.uri; content:"/login"; http.request_body; pcre:"/('\s*OR\s|UNION\s+SELECT|--\s|'\s*--)/i"; classtype:web-application-attack; sid:1000001; rev:1; metadata:mitre_technique T1190;)
+
+# Stage 2 — admin bot beaconing the stolen cookie to a non-portal host.
+alert http $HOME_NET any -> any any (msg:"MERIDIAN adminbot egress"; flow:to_server,established; http.user_agent; content:"HeadlessChrome"; http.uri; pcre:"/(c|cookie|d)=/"; classtype:data-exfiltration; sid:1000002; rev:1; metadata:mitre_technique T1048;)
+
+# Stage 3 — reverse shell / egress from the DMZ to the operator workstation.
+alert tcp $HOME_NET any -> 10.10.10.1 any (msg:"MERIDIAN dmz egress to operator"; flow:to_server,established; flags:S,12; threshold:type limit,track by_src,count 1,seconds 60; classtype:trojan-activity; sid:1000003; rev:1; metadata:mitre_technique T1059;)
+
+# Stage 4 — cleartext FTP credentials between dmz and internal.
+alert ftp any any -> any 21 (msg:"MERIDIAN cleartext FTP credentials"; flow:to_server,established; content:"PASS "; classtype:credential-theft; sid:1000004; rev:1; metadata:mitre_technique T1040;)
+
+# Stage 5 — east-west SSH from the DMZ into internal (lateral movement).
+alert tcp 10.10.10.10 any -> 10.10.10.20 22 (msg:"MERIDIAN east-west SSH dmz to internal"; flow:to_server; flags:S; classtype:policy-violation; sid:1000005; rev:1; metadata:mitre_technique T1021.004;)

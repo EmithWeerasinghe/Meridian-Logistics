@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Meridian Logistics{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+{% from "icons.html" import icon %}
+{% set ep = request.endpoint %}
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="{{ url_for('welcome') }}">
+        {{ icon('mark', 'mark') }}
+        <span>Meridian Logistics <small>· Assessment Console</small></span>
+      </a>
+      <nav class="main">
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep in ['dashboard','challenge','complete','report'] }}">Dashboard</a>
+        <a href="{{ url_for('coverage') }}" class="{{ 'active' if ep == 'coverage' }}">Detections</a>
+        <a href="{{ url_for('help_page') }}" class="{{ 'active' if ep == 'help_page' }}">Help</a>
+      </nav>
+      <span class="spacer"></span>
+      <span class="pill" title="{{ 'Local range · flags configured' if flags_configured else 'Flags not configured yet' }}">
+        <span class="dot {{ 'ok' if flags_configured else 'warn' }}"></span>
+        {{ progress.percent }}% complete
+      </span>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes" role="status" aria-live="polite">
+        {% for category, msg in messages %}<div class="flash {{ category }}">{{ msg }}</div>{% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main><div class="wrap">{% block content %}{% endblock %}</div></main>
+
+  <footer><div class="wrap">Meridian Logistics — local assessment console. Runs on your workstation; progress is stored locally.</div></footer>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

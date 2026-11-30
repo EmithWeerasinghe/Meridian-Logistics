@@ -1,0 +1,22 @@
+; Gitea configuration (rendered by infra/ansible/roles/internal_git).
+; Bound to the isolated segment; no outbound access.
+
+APP_NAME = Meridian Internal Git
+RUN_USER = gitea
+RUN_MODE = prod
+
+[server]
+HTTP_ADDR = {{ meridian_hosts.internal }}
+HTTP_PORT = 3000
+DISABLE_SSH = true
+OFFLINE_MODE = true
+
+[service]
+DISABLE_REGISTRATION = true
+
+[database]
+DB_TYPE = sqlite3
+PATH = /var/lib/gitea/data/gitea.db
+
+[security]
+INSTALL_LOCK = true

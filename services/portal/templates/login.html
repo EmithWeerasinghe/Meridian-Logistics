@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Partner portal sign-in — Meridian Logistics{% endblock %}
+{% block content %}
+<h1>Partner portal</h1>
+<p>Sign in with your Meridian agent credentials. Access is for authorized
+partners and staff only.</p>
+
+{% if error %}<p class="alert">{{ error }}</p>{% endif %}
+
+<form class="panel" method="post" action="{{ url_for('login') }}" style="max-width:24rem">
+  <label for="username">Username</label>
+  <input type="text" id="username" name="username" autocomplete="off" autofocus>
+  <label for="password">Password</label>
+  <input type="password" id="password" name="password" autocomplete="off">
+  <button type="submit">Sign in</button>
+</form>
+<p style="color:var(--muted);font-size:.85rem">Trouble signing in? Contact your account manager or the operations desk.</p>
+{% endblock %}

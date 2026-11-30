@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Help — Meridian Logistics{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="section-title">Guide</div>
+  <h1 style="font-size:22px">How it works</h1>
+</div>
+
+<div class="card">
+  <h2 style="font-size:16px">Flags</h2>
+  <p class="muted">Three flags — <b>web</b>, <b>user</b>, <b>root</b> — in the format
+  <code>MERIDIAN{...}</code>. Submit each on its stage (2, 5, 8). Flags are validated
+  locally against this build's values; nothing is sent anywhere.</p>
+
+  <h2 style="font-size:16px;margin-top:18px">Progress</h2>
+  <p class="muted">The bar shows completed stages out of eight. Stages complete only
+  when the flag that proves them is captured — opening a challenge never advances
+  progress. Progress is stored locally and survives restarts.</p>
+
+  <h2 style="font-size:16px;margin-top:18px">Hints</h2>
+  <p class="muted">Each stage has three hints. Hint 1 is a spoiler-free nudge; 2 names
+  the technique; 3 is close to the step. Reveal them one at a time.</p>
+
+  <h2 style="font-size:16px;margin-top:18px">Controls</h2>
+  <p class="muted"><a href="{{ url_for('reset') }}">Reset</a> clears progress;
+  <a href="{{ url_for('shutdown') }}">Shut down</a> stops this local console;
+  <a href="{{ url_for('coverage') }}">Detections</a> shows the defender coverage.</p>
+</div>
+{% endblock %}

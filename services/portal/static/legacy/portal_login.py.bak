@@ -1,0 +1,18 @@
+# portal_login.py (legacy) — scheduled for removal before launch.
+# NOTE(ops): the agent portal still runs this old string-built auth. Migrate it
+# to the parameterized path used by the staff table, then delete this file.
+
+def authenticate(username, password):
+    # Agents authenticate against the legacy portal_users store.
+    query = (
+        "SELECT id FROM portal_users "
+        "WHERE username = '" + username + "' "
+        "AND password = '" + password + "'"
+    )
+    row = db.execute(query).fetchone()
+    return row[0] if row else None
+
+# Staff accounts were already moved to the hashed `staff` table and a bound
+# query, so they are not affected. Finish the agent migration next sprint.
+#
+# Test account used by QA: agent01

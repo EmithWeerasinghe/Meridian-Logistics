@@ -1,0 +1,23 @@
+<!-- Decoders for Meridian-specific log sources. -->
+
+<decoder name="meridian-portal">
+  <program_name>meridian-portal</program_name>
+</decoder>
+
+<decoder name="meridian-portal-fields">
+  <parent>meridian-portal</parent>
+  <pcre2>event=(\S+)\s+outcome=(\S+)</pcre2>
+  <order>mp_event,mp_outcome</order>
+</decoder>
+
+<decoder name="meridian-portal-src">
+  <parent>meridian-portal</parent>
+  <pcre2>src=(\d+\.\d+\.\d+\.\d+)</pcre2>
+  <order>srcip</order>
+</decoder>
+
+<!-- auditd EXECVE lines carry a meridian key for the chain's exec events. -->
+<decoder name="meridian-audit">
+  <program_name>audit</program_name>
+  <prematch>key="meridian_</prematch>
+</decoder>

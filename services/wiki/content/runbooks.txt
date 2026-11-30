@@ -1,0 +1,23 @@
+====== Operational runbooks ======
+
+===== Nightly sync =====
+
+The sync job runs at 02:30 from meridian-dmz and pushes to ''/srv/staging'' on
+this host. If it fails:
+
+  - Check the ops mirror is reachable: ''ping files.meridian.local''
+  - Confirm the sync account can authenticate.
+  - Re-run manually: ''./deploy/release.sh staging'' from the meridian-infra
+    checkout in ''/opt/src''.
+
+===== Deployments =====
+
+Deploys are manual-trigger only in CI. The release script reads the deploy
+credential from the encrypted ops store (''config/ops.enc''); do not re-add
+plaintext secrets to the script (see SEC-214).
+
+===== Restores =====
+
+Config backups are written under ''/opt/backup''. The vault for privileged
+service credentials is under ''/opt/vault'' and is restricted to the deploy
+account.

@@ -1,0 +1,12 @@
+# Lite mode — target: 16 GB laptop (docs/DESIGN.md §6).
+# meridian-dmz is 2048 (not 1536) to cover the Stage 2 admin bot; this is the
+# build-time budget action noted in DESIGN §12.1 item 2.
+meridian-dmz:
+  memory: 2048
+  cpus: 1
+meridian-internal:
+  memory: 2048
+  cpus: 1
+meridian-defender:
+  memory: 5120
+  cpus: 2

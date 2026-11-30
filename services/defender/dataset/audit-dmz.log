@@ -1,0 +1,2 @@
+2026-11-30T10:06:40+00:00 meridian-dmz audit: type=EXECVE key="meridian_exec" comm="sh" ppid_comm="gunicorn" exe="/usr/bin/dash" uid="portal" euid="portal"
+2026-11-30T10:07:05+00:00 meridian-dmz audit: type=PATH key="meridian_file" name="/var/backups/ops/sync-2026-11-29.pcap" uid="portal"

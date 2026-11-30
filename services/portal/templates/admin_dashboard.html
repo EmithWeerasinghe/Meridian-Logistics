@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Operations dashboard — Meridian Logistics{% endblock %}
+{% block content %}
+<h1>Operations dashboard</h1>
+<p><a href="{{ url_for('admin_upload') }}">Manage label templates &rarr;</a></p>
+<div class="grid">
+  <div class="card"><h3>{{ stats['open'] }}</h3><p>Open shipments</p></div>
+  <div class="card"><h3>{{ stats['pending_review'] }}</h3><p>Notes pending review</p></div>
+  <div class="card"><h3>14</h3><p>Active hubs</p></div>
+</div>
+
+<div class="panel">
+  <h3>Internal</h3>
+  <table>
+    <tr><th>Portal build token</th><td><code>{{ build_token }}</code></td></tr>
+    <tr><th>Environment</th><td>partner-portal (dmz)</td></tr>
+  </table>
+  <p style="color:var(--muted);font-size:.82rem">Supervisor access only. Do not share internal tokens outside the operations team.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Label templates — Meridian Logistics{% endblock %}
+{% block content %}
+<h1>Label templates</h1>
+<p>Upload a shipment-label template image. A preview is rendered so you can check
+how it looks before it is used.</p>
+
+{% if error %}<p class="alert">{{ error }}</p>{% endif %}
+
+<form class="panel" method="post" enctype="multipart/form-data" style="max-width:28rem">
+  <label for="template">Template image</label>
+  <input type="file" id="template" name="template" accept="image/*">
+  <button type="submit">Upload</button>
+</form>
+
+<div class="panel">
+  <h3>Uploaded templates</h3>
+  {% for f in files %}
+    <div><a href="{{ url_for('admin_preview', name=f) }}">{{ f }}</a></div>
+  {% else %}
+    <p style="color:var(--muted)">None uploaded yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}

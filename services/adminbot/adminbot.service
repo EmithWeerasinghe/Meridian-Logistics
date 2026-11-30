@@ -1,0 +1,10 @@
+[Unit]
+Description=Meridian portal supervisor review bot (one review cycle)
+After=network-online.target portal.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=adminbot
+EnvironmentFile=/opt/adminbot/adminbot.env
+ExecStart=/opt/adminbot/.venv/bin/python /opt/adminbot/bot.py

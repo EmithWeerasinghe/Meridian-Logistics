@@ -1,0 +1,25 @@
+---
+# Baseline for every VM: hostname, time, headless footprint, host firewall.
+# TODO(build): pin apt packages to the Debian point release in versions.yml.
+
+- name: Set authoritative hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name:
+      - chrony
+      - curl
+      - nftables
+    state: present
+    update_cache: true
+
+- name: Apply host firewall policy
+  # Enforces the isolated-segment posture (docs/DESIGN.md §4; control F3 on dmz).
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0644"
+  notify: reload nftables
+  # TODO(build): add nftables.conf.j2 to templates/ with per-host rules.

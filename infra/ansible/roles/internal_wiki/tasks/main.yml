@@ -1,0 +1,24 @@
+---
+# DokuWiki (D2 provisional lean), pinned to dokuwiki_version.
+# Realistic internal documentation. Constraint: NO flags in the webroot
+# (asserted in internal_secrets).
+
+- name: Install PHP runtime (pinned)
+  ansible.builtin.apt:
+    name:
+      - "php{{ php_apt_version }}-fpm"
+      - "php{{ php_apt_version }}-xml"
+    state: present
+
+- name: Deploy DokuWiki (pinned tarball)
+  ansible.builtin.unarchive:
+    src: "https://download.dokuwiki.org/src/dokuwiki/dokuwiki-{{ dokuwiki_version }}.tgz"
+    dest: /var/www/
+    remote_src: true
+  # TODO(build): mirror and checksum the tarball; add nginx/php-fpm vhost.
+
+- name: Seed wiki pages
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/wiki/content/"
+    dest: /var/www/dokuwiki/data/pages/
+    mode: "0644"

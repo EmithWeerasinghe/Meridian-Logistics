@@ -1,0 +1,86 @@
+---
+# Deploy the partner portal behind Nginx (Stages 1-2).
+# Vulns and controls (docs/DESIGN.md §7.3, §7.5):
+#   Stage 1 SQLi -> F1: vulnerable query scoped to portal_users, returns id only.
+#   Stage 2 XSS  -> F2: /admin gated server-side; F6: notes require an agent session.
+# Secrets (web_flag, portal_admin_*, portal_secret_key) come from artifacts/chain.yml,
+# loaded as extra vars at build time; placeholders below keep the role runnable.
+
+- name: Define portal secrets (overridden from chain.yml at build)
+  ansible.builtin.set_fact:
+    web_flag: "{{ web_flag | default('MERIDIAN{web_REPLACE}') }}"
+    portal_secret_key: "{{ portal_secret_key | default('change-me-in-build') }}"
+    portal_admin_user: "{{ portal_admin_user | default('s.whitfield') }}"
+    portal_admin_password: "{{ portal_admin_password | default('change-me-in-build') }}"
+
+- name: Create the portal service account
+  ansible.builtin.user:
+    name: portal
+    system: true
+    shell: /usr/sbin/nologin
+
+- name: Install runtime packages (pinned)
+  ansible.builtin.apt:
+    name:
+      - "nginx={{ nginx_apt_version }}"
+      - python3-venv
+    state: present
+    update_cache: true
+
+- name: Deploy portal source
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/portal/"
+    dest: /opt/portal/
+    owner: portal
+    group: portal
+    mode: "0750"
+
+- name: Install Python dependencies into a venv (pinned)
+  ansible.builtin.pip:
+    requirements: /opt/portal/requirements.txt
+    virtualenv: /opt/portal/.venv
+    virtualenv_command: python3 -m venv
+
+- name: Initialize the portal database
+  ansible.builtin.command:
+    cmd: /opt/portal/.venv/bin/flask --app app init-db
+    chdir: /opt/portal
+    creates: /opt/portal/instance/portal.db
+  environment:
+    WEB_FLAG: "{{ web_flag }}"
+    PORTAL_ADMIN_USER: "{{ portal_admin_user }}"
+    PORTAL_ADMIN_PASSWORD: "{{ portal_admin_password }}"
+  become_user: portal
+
+- name: Install the gunicorn unit
+  ansible.builtin.template:
+    src: portal.service.j2
+    dest: /etc/systemd/system/portal.service
+    mode: "0644"
+  notify: restart portal
+
+- name: Install the Nginx vhost
+  ansible.builtin.template:
+    src: nginx-portal.conf.j2
+    dest: /etc/nginx/sites-available/portal.conf
+    mode: "0644"
+  notify: reload nginx
+
+- name: Enable the vhost and drop the default
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/portal.conf
+    dest: /etc/nginx/sites-enabled/portal.conf
+    state: link
+
+- name: Remove the default Nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: reload nginx
+
+- name: Enable and start the portal
+  ansible.builtin.systemd:
+    name: portal
+    enabled: true
+    state: started
+    daemon_reload: true

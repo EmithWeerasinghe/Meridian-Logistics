@@ -1,0 +1,4 @@
+scratch notes — do not deploy
+- agent portal still on the old string-built login (portal_login.py.bak)
+- QA test agent: agent01
+- pull the whole /static/legacy/ directory before launch

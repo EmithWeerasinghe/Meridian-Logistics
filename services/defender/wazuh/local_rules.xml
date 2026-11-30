@@ -1,0 +1,125 @@
+<!--
+  Meridian Logistics — detection rules, one group per attack stage.
+  Each rule is tagged with its MITRE ATT&CK technique(s). Rule IDs 100100+.
+  See ATTACK-MAP.md for the full stage -> rule -> technique table.
+  A subset is intentionally left unwritten as the blue-team authoring objective
+  (DESIGN §9); the gaps are marked in ATTACK-MAP.md.
+-->
+<group name="meridian,">
+
+  <!-- Stage 1 — SQLi login bypass -->
+  <rule id="100101" level="10">
+    <program_name>meridian-portal</program_name>
+    <pcre2>(?i)outcome=bypass|'\s*OR\s|UNION\s+SELECT|--\s|sqlstate</pcre2>
+    <description>Stage 1: SQL injection / auth-bypass attempt on the portal login</description>
+    <mitre><id>T1190</id></mitre>
+    <group>meridian_stage1,sql_injection,</group>
+  </rule>
+
+  <!-- Stage 2 — stored XSS delivery + admin-bot anomalies -->
+  <rule id="100111" level="10">
+    <program_name>meridian-portal</program_name>
+    <pcre2>(?i)event=note_create.*(xss=1|&lt;script|onerror=|onload=)</pcre2>
+    <description>Stage 2: stored cross-site scripting payload saved to a shipment note</description>
+    <mitre><id>T1059.007</id></mitre>
+    <group>meridian_stage2,xss,</group>
+  </rule>
+  <rule id="100112" level="12">
+    <program_name>meridian-portal</program_name>
+    <pcre2>(?i)event=admin_access</pcre2>
+    <pcre2>ua=(python|curl|go-http|node-fetch)</pcre2>
+    <description>Stage 2: supervisor session used from a non-browser client (stolen cookie replay)</description>
+    <mitre><id>T1539</id><id>T1550.004</id></mitre>
+    <group>meridian_stage2,session_hijack,</group>
+  </rule>
+  <rule id="100113" level="10">
+    <if_group>ids</if_group>
+    <field name="data.alert.signature">MERIDIAN adminbot egress</field>
+    <description>Stage 2: admin bot made an outbound connection to a non-portal host (cookie exfil)</description>
+    <mitre><id>T1048</id></mitre>
+    <group>meridian_stage2,exfiltration,</group>
+  </rule>
+
+  <!-- Stage 3 — polyglot upload -> SSTI -> shell -->
+  <rule id="100121" level="13">
+    <decoded_as>meridian-audit</decoded_as>
+    <pcre2>key="meridian_exec".*(ppid_exe=".*(gunicorn|python3)".*exe="/usr/bin/(ba)?sh"|comm="sh".*ppid_comm="gunicorn")</pcre2>
+    <description>Stage 3: portal worker (gunicorn) spawned a shell — web exploitation to RCE</description>
+    <mitre><id>T1190</id><id>T1059.004</id></mitre>
+    <group>meridian_stage3,web_shell,</group>
+  </rule>
+
+  <!-- Stage 4 — cleartext credential recovery -->
+  <rule id="100131" level="8">
+    <if_group>ids</if_group>
+    <field name="data.alert.signature">MERIDIAN cleartext FTP credentials</field>
+    <description>Stage 4: cleartext FTP authentication observed between dmz and internal</description>
+    <mitre><id>T1040</id></mitre>
+    <group>meridian_stage4,cleartext_creds,</group>
+  </rule>
+  <rule id="100132" level="10">
+    <decoded_as>meridian-audit</decoded_as>
+    <pcre2>key="meridian_file".*name="/var/backups/.*".*uid="?portal</pcre2>
+    <description>Stage 4: portal service account read the ops packet-capture backup</description>
+    <mitre><id>T1552.001</id></mitre>
+    <group>meridian_stage4,creds_in_files,</group>
+  </rule>
+
+  <!-- Stage 5 — pivot / lateral movement -->
+  <rule id="100141" level="10">
+    <program_name>sshd</program_name>
+    <pcre2>Accepted \w+ for svc-sync from 10\.10\.10\.10</pcre2>
+    <description>Stage 5: lateral SSH from the DMZ into internal as svc-sync</description>
+    <mitre><id>T1021.004</id><id>T1078</id></mitre>
+    <group>meridian_stage5,lateral_movement,</group>
+  </rule>
+
+  <!-- Stage 6 — git-history recovery + user pivot -->
+  <rule id="100151" level="8">
+    <decoded_as>meridian-audit</decoded_as>
+    <pcre2>key="meridian_file".*name="/opt/src/meridian-infra/.*".*uid="?svc-sync</pcre2>
+    <description>Stage 6: svc-sync accessed the meridian-infra repository (credential in git history)</description>
+    <mitre><id>T1552.001</id></mitre>
+    <group>meridian_stage6,creds_in_files,</group>
+  </rule>
+  <rule id="100152" level="10">
+    <program_name>su</program_name>
+    <pcre2>session opened for user ops-deploy.*by svc-sync|svc-sync.*to ops-deploy</pcre2>
+    <description>Stage 6: privilege pivot svc-sync -> ops-deploy</description>
+    <mitre><id>T1078</id></mitre>
+    <group>meridian_stage6,account_pivot,</group>
+  </rule>
+
+  <!-- Stage 7 — weak-KDF vault -> svc-admin -->
+  <rule id="100161" level="10">
+    <decoded_as>meridian-audit</decoded_as>
+    <pcre2>key="meridian_exec".*exe="/opt/vault/unlock.py"|comm="unlock.py"</pcre2>
+    <description>Stage 7: ops-deploy executed the vault unlock wrapper (password store access)</description>
+    <mitre><id>T1555</id></mitre>
+    <group>meridian_stage7,password_store,</group>
+  </rule>
+  <rule id="100162" level="10">
+    <program_name>su</program_name>
+    <pcre2>session opened for user svc-admin.*by ops-deploy|ops-deploy.*to svc-admin</pcre2>
+    <description>Stage 7: privilege pivot ops-deploy -> svc-admin</description>
+    <mitre><id>T1078</id></mitre>
+    <group>meridian_stage7,account_pivot,</group>
+  </rule>
+
+  <!-- Stage 8 — sudo abuse / PATH hijack -> root -->
+  <rule id="100171" level="12">
+    <program_name>sudo</program_name>
+    <pcre2>USER=root.*COMMAND=/usr/local/bin/meridian-maint</pcre2>
+    <description>Stage 8: svc-admin ran the root backup helper via sudo</description>
+    <mitre><id>T1548.003</id></mitre>
+    <group>meridian_stage8,sudo,</group>
+  </rule>
+  <rule id="100172" level="14">
+    <decoded_as>meridian-audit</decoded_as>
+    <pcre2>key="meridian_exec".*euid=0.*exe="/(tmp|home|dev/shm|var/tmp)/</pcre2>
+    <description>Stage 8: root-context execution of a binary from a user-writable path (PATH hijack)</description>
+    <mitre><id>T1548.003</id><id>T1574.007</id></mitre>
+    <group>meridian_stage8,privilege_escalation,</group>
+  </rule>
+
+</group>

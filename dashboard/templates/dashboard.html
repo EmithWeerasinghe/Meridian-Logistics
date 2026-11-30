@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Meridian Logistics{% endblock %}
+{% set flag_icon = {'web':'web','user':'user','root':'root'} %}
+{% set flag_title = {'web':'Shipment notes','user':'Pivot to internal','root':'Privilege escalation'} %}
+{% block content %}
+
+<div class="card">
+  <div class="greeting">
+    <div>
+      <div class="section-title">Assessment console</div>
+      <h1 id="greet">Welcome back</h1>
+      <p class="muted" style="margin:.3rem 0 0">
+        {% if progress.all_complete %}All stages complete — open your assessment summary.
+        {% elif progress.current %}Up next: stage {{ progress.current }}.
+        {% else %}Capture the three flags to complete the assessment.{% endif %}
+      </p>
+    </div>
+    <span class="pill"><span class="dot {{ 'ok' if flags_configured else 'warn' }}"></span>
+      {{ 'Local range ready' if flags_configured else 'Flags not configured' }}</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="progress-head">
+    <div class="section-title" style="margin:0">Progress</div>
+    <div class="pct">{{ progress.percent }}<span>%</span></div>
+  </div>
+  <div class="bar {{ 'done' if progress.percent == 100 }}"><i data-bar="{{ progress.percent }}"></i></div>
+  <div class="meta-row">
+    <span><b>{{ progress.completed }}</b> / {{ progress.total_stages }} stages complete</span>
+    <span><b>{{ progress.remaining }}</b> remaining</span>
+    <span><b>{{ progress.flags_done }}</b> / {{ progress.flags_total }} flags</span>
+  </div>
+  <div class="flags">
+    {% for k, captured in progress.flags.items() %}
+    <div class="flag {{ 'captured' if captured }}">
+      {{ icon(flag_icon[k], 'ic') }}
+      <span class="t">{{ k }}</span>
+      <span class="s">{{ 'Captured' if captured else 'Open' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if progress.all_complete %}
+  <div style="margin-top:16px"><a class="btn" href="{{ url_for('complete') }}">{{ icon('shield') }} View completion summary</a></div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="section-title">Stages</div>
+  <div class="stages">
+    {% for s in stages %}
+    <a class="stage {{ s.status }}" href="{{ url_for('challenge', stage_id=s.id) }}">
+      <div class="num">{{ '✓' if s.status == 'completed' else s.id }}</div>
+      <div class="body">
+        <div class="title">{{ s.title }}
+          {% if s.flag %}<span class="tag flag">{{ s.flag }}</span>{% endif %}
+        </div>
+        <div class="desc">{{ s.brief }}</div>
+        <div style="margin-top:8px">
+          <span class="status {{ s.status }}">
+            {% if s.status == 'completed' %}{{ icon('check','ic') }} Completed
+            {% elif s.status == 'available' %}{{ icon('dot','ic') }} Available
+            {% else %}{{ icon('lock','ic') }} Locked{% endif %}
+          </span>
+          {% if s.revealed %}<span class="status" style="margin-left:6px">{{ icon('bulb','ic') }} {{ s.revealed }}</span>{% endif %}
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">Overview</div>
+  <div class="info-grid">
+    <div class="info"><div class="k">Current stage</div>
+      <div class="v">{% if progress.current %}{{ progress.current }}{% else %}—{% endif %}</div></div>
+    <div class="info"><div class="k">Hints used</div><div class="v">{{ progress.hints_used }}</div></div>
+    <div class="info" style="grid-column:1/-1">
+      <div class="k">Recently completed</div>
+      <div class="v" style="font-size:15px;font-weight:500;margin-top:6px">
+        {% if recent %}
+          {% for r in recent %}<div>{{ icon('check') }} {{ r.flag }} flag — {{ flag_title[r.flag] }}</div>{% endfor %}
+        {% else %}<span class="muted">Nothing captured yet.</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+    <a class="btn ghost" href="{{ url_for('help_page') }}">{{ icon('bulb') }} Help</a>
+    <a class="btn danger" href="{{ url_for('reset') }}">{{ icon('reset') }} Reset progress</a>
+  </div>
+</div>
+{% endblock %}

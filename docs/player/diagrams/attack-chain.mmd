@@ -1,0 +1,9 @@
+%% Attack chain — eight stages, three flags (marked with a star).
+flowchart LR
+  s1["1. Portal login<br/>(injection)"] --> s2["2. Stored note<br/>★ WEB"]
+  s2 --> s3["3. File upload<br/>(code execution)"]
+  s3 --> s4["4. Recover<br/>credentials"]
+  s4 --> s5["5. Pivot inward<br/>★ USER"]
+  s5 --> s6["6. Repository<br/>history"]
+  s6 --> s7["7. Encrypted<br/>store"]
+  s7 --> s8["8. Privilege<br/>escalation ★ ROOT"]

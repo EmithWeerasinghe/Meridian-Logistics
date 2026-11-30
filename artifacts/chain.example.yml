@@ -1,0 +1,9 @@
+# Per-build configuration. Copy to chain.yml (gitignored) or run `make seed`.
+#
+# A single seed derives every secret and flag (see derive.py). Generate a fresh
+# one for each build:
+#   python -c "import secrets; print('seed: \"%s\"' % secrets.token_hex(16))"
+#
+# The seed never leaves the build host; it is not placed on any VM.
+
+seed: "REPLACE_WITH_PER_BUILD_HEX_SEED"

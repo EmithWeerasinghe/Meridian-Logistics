@@ -1,0 +1,4 @@
+2026-11-30T10:08:31+00:00 meridian-internal sshd[2041]: Accepted password for svc-sync from 10.10.10.10 port 51124 ssh2
+2026-11-30T10:14:02+00:00 meridian-internal su[2200]: pam_unix(su:session): session opened for user ops-deploy by svc-sync(uid=1001)
+2026-11-30T10:21:49+00:00 meridian-internal su[2410]: pam_unix(su:session): session opened for user svc-admin by ops-deploy(uid=1002)
+2026-11-30T10:25:10+00:00 meridian-internal sudo:  svc-admin : TTY=pts/1 ; PWD=/home/svc-admin ; USER=root ; COMMAND=/usr/local/bin/meridian-maint

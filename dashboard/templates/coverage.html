@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Detections — Meridian Logistics{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="section-title">Blue team</div>
+  <h1 style="font-size:22px">Detection coverage</h1>
+  <p class="muted">Which defender detection should fire at each stage. "missing" entries
+  are left for you to author on the defender host.</p>
+</div>
+<div class="card">
+  <table>
+    <thead><tr><th>#</th><th>Stage</th><th>Signal</th><th>Source</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for s in coverage %}
+      <tr>
+        <td>{{ s.id }}</td><td>{{ s.name }}</td><td class="muted">{{ s.signal }}</td>
+        <td class="muted">{{ s.source }}</td><td class="st-{{ s.status }}">{{ s.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

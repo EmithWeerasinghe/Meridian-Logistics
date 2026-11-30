@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Assessment report — Meridian Logistics{% endblock %}
+{% block content %}
+<p class="crumb no-print"><a href="{{ url_for('complete') }}">← Completion</a></p>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+    <div>
+      <div class="section-title">Meridian Logistics</div>
+      <h1 style="font-size:24px">Security assessment report</h1>
+      <p class="muted" style="margin:.3rem 0 0">Full-chain engagement · completed {{ stats.last }}</p>
+    </div>
+    <button class="btn secondary no-print" onclick="window.print()">{{ icon('chart') }} Print / Save as PDF</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">Completion statistics</div>
+  <div class="rep-stats">
+    <div class="info"><div class="k">Stages</div><div class="v">{{ stats.stages }}<small>/8</small></div></div>
+    <div class="info"><div class="k">Flags</div><div class="v">{{ stats.flags }}<small>/3</small></div></div>
+    <div class="info"><div class="k">Hints used</div><div class="v">{{ stats.hints_used }}</div></div>
+    <div class="info"><div class="k">First → last</div><div class="v" style="font-size:13px">{{ stats.first }}<br>{{ stats.last }}</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">Attack-chain timeline</div>
+  <div class="timeline">
+    {% for t in timeline %}
+    <div class="tl-item"><b style="text-transform:capitalize">{{ t.flag }} flag</b> — stage {{ t.stage }}
+      <span class="muted">· captured {{ t.at }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">Challenge progression</div>
+  <table>
+    <thead><tr><th>#</th><th>Stage</th><th>Status</th><th>Completed</th></tr></thead>
+    <tbody>
+      {% for s in stages %}
+      <tr>
+        <td>{{ s.id }}</td>
+        <td>{{ s.title }}{% if s.flag %} <span class="tag flag">{{ s.flag }}</span>{% endif %}</td>
+        <td class="{{ 'ok' if s.status == 'completed' }}">{{ 'Completed' if s.status == 'completed' else s.status|capitalize }}</td>
+        <td class="muted">{{ s.at or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="section-title">Captured flags</div>
+  <table>
+    <thead><tr><th>Flag</th><th>Stage</th><th>Status</th><th>Captured</th></tr></thead>
+    <tbody>
+      {% for t in timeline %}
+      <tr><td style="text-transform:capitalize">{{ t.flag }}</td><td>{{ t.stage }}</td>
+        <td class="ok">Confirmed</td><td class="muted">{{ t.at }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="section-title">Defender telemetry</div>
+  <p class="muted">This console records engagement progress only. Detection and
+  alerting results are produced on the defender host and are not collected here,
+  so no security events are asserted in this report.</p>
+</div>
+{% endblock %}

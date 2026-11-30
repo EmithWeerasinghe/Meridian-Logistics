@@ -1,0 +1,13 @@
+---
+- name: Provision meridian-internal (Stages 5-7)
+  hosts: internal
+  become: true
+  # Derived account passwords, flags, and the vault PIN for this build.
+  vars_files:
+    - ../../../artifacts/out/secrets.generated.yml
+  roles:
+    - common            # includes the pivot-only firewall (SSH from dmz only)
+    - internal_wiki     # DokuWiki — realistic content, no flags
+    - internal_git      # Gitea + the meridian-infra repo (Stage 6 material)
+    - internal_secrets  # accounts, user flag, gated vault (Stage 7), sudo helper
+    - wazuh_agent

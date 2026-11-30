@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ ship['code'] }} — Meridian Logistics{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('portal') }}">&larr; Back to portal</a></p>
+<h1>{{ ship['code'] }} <span class="status">{{ ship['status'] }}</span></h1>
+
+<div class="panel">
+  <table>
+    <tr><th>Origin</th><td>{{ ship['origin'] }}</td></tr>
+    <tr><th>Destination</th><td>{{ ship['destination'] }}</td></tr>
+    <tr><th>Estimated delivery</th><td>{{ ship['eta'] }}</td></tr>
+    <tr><th>Last update</th><td>{{ ship['updated_at'] }}</td></tr>
+  </table>
+</div>
+
+<div class="panel">
+  <h3>Handling notes</h3>
+  <p style="color:var(--muted);font-size:.85rem">Notes are reviewed by the operations supervisor before they are actioned.</p>
+  {% for n in notes %}
+    <div class="note">
+      {# Agent view escapes the body (safe). The supervisor review queue is where it renders unescaped. #}
+      <div>{{ n['body'] }}</div>
+      <div class="meta">{{ n['author'] }} &middot; {{ n['created_at'] }}</div>
+    </div>
+  {% else %}
+    <p style="color:var(--muted)">No notes yet.</p>
+  {% endfor %}
+
+  <form method="post" action="{{ url_for('add_note', code=ship['code']) }}">
+    <label for="body">Add a note</label>
+    <textarea id="body" name="body" rows="3" placeholder="Handling instructions, exceptions, customer requests…"></textarea>
+    <button type="submit">Add note</button>
+  </form>
+</div>
+{% endblock %}

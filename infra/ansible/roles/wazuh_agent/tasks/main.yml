@@ -1,0 +1,31 @@
+---
+# Install the Wazuh agent and point it at meridian-defender.
+# Pinned to wazuh_version (group_vars/all/versions.yml).
+
+- name: Install Wazuh agent (pinned)
+  ansible.builtin.apt:
+    deb: "https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_{{ wazuh_version }}-1_amd64.deb"
+  # TODO(build): mirror the .deb locally and verify its checksum (isolated net).
+
+- name: Register the manager address
+  ansible.builtin.lineinfile:
+    path: /var/ossec/etc/ossec.conf
+    regexp: "<address>.*</address>"
+    line: "      <address>{{ meridian_hosts.defender }}</address>"
+  notify: restart wazuh-agent
+
+- name: Assign the agent to its log-forwarding group
+  ansible.builtin.lineinfile:
+    path: /var/ossec/etc/ossec.conf
+    regexp: "<groups>.*</groups>"
+    line: "    <groups>{{ 'dmz' if 'dmz' in group_names else 'internal' }}</groups>"
+    insertafter: "<client>"
+  notify: restart wazuh-agent
+  # The manager pushes the matching shared agent.conf (log sources) to this group.
+
+- name: Install the chain auditd rules (host-side detection sources)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../services/defender/audit/meridian.rules"
+    dest: /etc/audit/rules.d/meridian.rules
+    mode: "0640"
+  notify: reload auditd

@@ -1,0 +1,10 @@
+# Isolated segment (docs/DESIGN.md §4).
+meridian_subnet: "10.10.10.0/24"
+meridian_hosts:
+  dmz: "10.10.10.10"
+  internal: "10.10.10.20"
+  defender: "10.10.10.30"
+  operator: "10.10.10.1"
+
+# Control F3: the DMZ must hold no route or key into internal beyond what the
+# chain intends. Enforced by the host firewall rules in the common role.

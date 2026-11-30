@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card hero">
+  <div class="section-title">Purple-team assessment</div>
+  <h1 data-greeting>Welcome to the Meridian range</h1>
+  <p>A single-player, medium-difficulty exercise. Work an eight-stage intrusion
+  against a small corporate network, then confirm the activity from the defender's
+  side. Capture three flags along the way — <b>web</b>, <b>user</b>, and <b>root</b>.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+    <a class="btn" href="{{ url_for('dashboard') }}">{{ icon('arrow') }} Open the dashboard</a>
+    <a class="btn secondary" href="{{ url_for('help_page') }}">How it works</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">At a glance</div>
+  <div class="info-grid">
+    <div class="info"><div class="k">Stages</div><div class="v">{{ progress.completed }}<small> / 8 complete</small></div></div>
+    <div class="info"><div class="k">Flags</div><div class="v">{{ progress.flags_done }}<small> / 3 captured</small></div></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+#!/usr/sbin/nft -f
+# Host firewall. Enforces the isolated-segment posture (docs/DESIGN.md §4) and,
+# on meridian-internal, pivot-only reachability: SSH is reachable only from the
+# DMZ, so the player cannot touch this host except through the Stage 5 pivot.
+flush ruleset
+
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state established,related accept
+    iif "lo" accept
+    icmp type echo-request accept
+{% if 'internal' in group_names %}
+    ip saddr {{ meridian_hosts.dmz }} tcp dport 22 accept
+    ip saddr {{ meridian_hosts.dmz }} tcp dport { 80, 3000 } accept
+{% elif 'dmz' in group_names %}
+    tcp dport { 22, 80 } accept
+{% else %}
+    tcp dport 22 accept
+    ip saddr {{ meridian_subnet }} tcp dport { 443, 1514, 1515 } accept
+{% endif %}
+  }
+  chain forward { type filter hook forward priority 0; policy drop; }
+  chain output  { type filter hook output priority 0; policy accept; }
+}

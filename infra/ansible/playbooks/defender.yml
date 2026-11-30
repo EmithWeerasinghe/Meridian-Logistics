@@ -1,0 +1,8 @@
+---
+- name: Provision meridian-defender (blue side)
+  hosts: defender
+  become: true
+  roles:
+    - common
+    - defender_manager   # D3 lean: Wazuh single-node (manager + indexer + dashboard)
+    - defender_suricata  # network IDS (D1: traffic visibility)

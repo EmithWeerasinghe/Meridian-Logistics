@@ -1,0 +1,89 @@
+# Player-facing stage content for the local dashboard.
+# Each stage has a brief and three graded hints: level 1 is a nudge with no
+# spoiler, level 2 names the technique, level 3 is close to the step. Only three
+# stages take a flag (web / user / root), validated against the per-build seed.
+
+stages:
+  - id: 1
+    title: "Perimeter — partner portal"
+    flag: null
+    brief: >
+      Meridian's customer portal is the only service exposed to you. Get in as a
+      partner agent.
+    hints:
+      - "The portal is the front door. What might the site not want crawlers or visitors to see?"
+      - "A leftover backup under /static/legacy shows how the agent login query is built — the username field isn't parameterized."
+      - "Log in with an auth-bypass payload against the agent login, e.g. agent01' -- ."
+
+  - id: 2
+    title: "Shipment notes — stored XSS"
+    flag: web
+    brief: >
+      Agents file shipment notes that someone else reviews. Turn that into the
+      web flag.
+    hints:
+      - "Your notes don't stay with you — someone reads them. Where does your input get rendered, and for whom?"
+      - "A supervisor bot opens new notes on a timer, and its session cookie isn't HttpOnly. The flag sits behind the admin session."
+      - "Store a note that exfiltrates document.cookie to a listener you control (or fetches /admin/dashboard), then use the admin session to read the web flag."
+
+  - id: 3
+    title: "Admin upload — code execution"
+    flag: null
+    brief: >
+      With the admin panel, get code execution on the DMZ host.
+    hints:
+      - "The admin panel takes a label image. What does it do with the file after you upload it?"
+      - "Upload validation only checks the image magic bytes; a preview feature renders the file as a template."
+      - "Upload a GIF89a polyglot whose body is a Jinja2 payload and trigger the preview to run as the portal user."
+
+  - id: 4
+    title: "DMZ foothold — recover credentials"
+    flag: null
+    brief: >
+      You have a shell on the DMZ. Find what lets you move inward.
+    hints:
+      - "Operations tasks leave artifacts behind. Where do backups usually land on a host?"
+      - "A packet capture under /var/backups/ops recorded an internal sync over a cleartext protocol."
+      - "Follow the FTP stream in the capture to read the svc-sync username and password."
+
+  - id: 5
+    title: "Pivot to internal"
+    flag: user
+    brief: >
+      The internal host is reachable only from the DMZ. Land a shell and take the
+      user flag.
+    hints:
+      - "The credentials you just recovered weren't for the DMZ. Where else might the same account work?"
+      - "svc-sync is reused for SSH on meridian-internal, which only accepts connections from the DMZ."
+      - "SSH from the DMZ to meridian-internal as svc-sync; the user flag is in the home directory."
+
+  - id: 6
+    title: "Internal — the infra repository"
+    flag: null
+    brief: >
+      Engineers keep their automation on the internal git server. Recover a more
+      privileged account.
+    hints:
+      - "Developers keep history. Which internal service would hold the team's work?"
+      - "The meridian-infra repo once had a deploy credential committed, then removed — and an encrypted config replaced it."
+      - "Recover ops-deploy from git log -p, or brute the short PIN on config/ops.enc; then switch to ops-deploy."
+
+  - id: 7
+    title: "Internal — the credential vault"
+    flag: null
+    brief: >
+      As ops-deploy, open the store that the previous account couldn't.
+    hints:
+      - "This account can reach something the last one couldn't. What's locked to ops-deploy?"
+      - "/opt/vault holds an AES-CTR blob, and unlock.py shows the key is a salt plus a short PIN."
+      - "Brute the 4-digit PIN to decrypt the vault, recover svc-admin, and switch to that account."
+
+  - id: 8
+    title: "Privilege escalation — root"
+    flag: root
+    brief: >
+      svc-admin was trusted with one task as root. Finish the chain.
+    hints:
+      - "The account was given a single maintenance job as root. What exactly is it allowed to run?"
+      - "sudo -l shows a backup helper; it calls tar by name, and the environment isn't reset for it."
+      - "Put a malicious tar early in PATH and run the helper via sudo, then read /root/root.txt."

@@ -1,0 +1,40 @@
+---
+# Stage 4: plant the ops packet capture on the DMZ.
+# Control F8: the PCAP contains only the svc-sync auth, nothing else.
+# Control F3: svc-sync creds exist only inside this PCAP — no plaintext copy
+# and no SSH key to internal anywhere on this host.
+
+- name: Create backup directory
+  ansible.builtin.file:
+    path: /var/backups/ops
+    state: directory
+    mode: "0750"
+
+- name: Place the generated capture
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/out/sync.pcap"
+    dest: "/var/backups/ops/sync-{{ ansible_date_time.date | default('20260101') }}.pcap"
+    mode: "0640"
+
+- name: Create the portal uploads directory
+  ansible.builtin.file:
+    path: /opt/portal/instance/uploads
+    state: directory
+    owner: portal
+    group: portal
+    mode: "0750"
+
+- name: Plant the polyglot image (Stage 3; hides a ZIP breadcrumb)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../artifacts/out/polyglot.gif"
+    dest: /opt/portal/instance/uploads/shipment-label-template.gif
+    owner: portal
+    group: portal
+    mode: "0640"
+
+- name: Assert no SSH private keys grant internal access (F3)
+  ansible.builtin.find:
+    paths: ["/home", "/root", "/opt/portal"]
+    patterns: ["id_rsa", "id_ed25519", "*.pem"]
+  register: stray_keys
+  failed_when: stray_keys.matched > 0

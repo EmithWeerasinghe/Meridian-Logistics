@@ -1,0 +1,20 @@
+#!/bin/bash
+# meridian-maint — nightly configuration backup, run as root via sudo by the
+# svc-admin service account (Stage 8).
+#
+# Intentional weakness (medium): it invokes `tar` and `gzip` by bare name, and
+# the matching sudoers drop-in disables env_reset for this command, so the
+# caller's PATH is inherited. A binary named `tar` earlier in PATH runs as root.
+#
+# Control F5 keeps this the ONLY route to root: this file is root-owned and not
+# writable by svc-admin, the real tar/gzip are root-owned, the sudoers grant is
+# limited to svc-admin and to this one command, and /root/root.txt is 0600 root.
+set -u
+
+stamp="$(date +%Y%m%d-%H%M%S)"
+dest="/var/backups/meridian-config-${stamp}.tar.gz"
+
+echo "[*] Backing up service configuration to ${dest}"
+tar czf "${dest}" /etc/meridian /etc/nginx 2>/dev/null
+gzip -t "${dest}" 2>/dev/null && echo "[*] Archive verified."
+echo "[*] Done."

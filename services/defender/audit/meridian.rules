@@ -1,0 +1,17 @@
+## Meridian chain host auditing.
+## Deployed to /etc/audit/rules.d/meridian.rules on dmz and internal; tags the
+## events the Wazuh rules (local_rules.xml) key on.
+
+# Stage 3 — shells spawned by the web stack (gunicorn/python3 -> sh)
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/dash -F key=meridian_exec
+-a always,exit -F arch=b64 -S execve -F exe=/bin/sh     -F key=meridian_exec
+
+# Stage 4 / Stage 6 — reads of the backup capture and the infra checkout
+-w /var/backups/ops       -p r -k meridian_file
+-w /opt/src/meridian-infra -p r -k meridian_file
+
+# Stage 7 — vault unlock wrapper execution
+-w /opt/vault/unlock.py -p x -k meridian_exec
+
+# Stage 8 — any execve running as root (catches PATH-hijacked binaries)
+-a always,exit -F arch=b64 -S execve -F euid=0 -F key=meridian_exec
