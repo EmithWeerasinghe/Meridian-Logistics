@@ -16,13 +16,27 @@
 
 - name: Remove any invalid bare <groups> element from the agent config
   # Wazuh rejects <groups> as a direct child of <client> ("Invalid element:
-  # 'groups'"), which stops the agent from starting. Group membership is assigned
-  # on the manager instead (defender_manager puts dmz/internal agents in their
-  # groups and pushes the matching shared agent.conf).
+  # 'groups'"). The valid place is inside <enrollment> (added below).
   ansible.builtin.lineinfile:
     path: /var/ossec/etc/ossec.conf
     regexp: '^\s*<groups>.*</groups>\s*$'
     state: absent
+  notify: restart wazuh-agent
+
+- name: Enroll the agent into its host group
+  # The agent must declare its group AT ENROLLMENT so the manager serves it the
+  # matching shared agent.conf (audit.log / portal.log / nginx / gitea forwarding).
+  # Without this the agent lands in 'default' and only the stock localfiles
+  # (auth.log, syslog) are shipped — so the auditd/portal detections stay dark.
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "    <!-- {mark} meridian enrollment -->"
+    insertbefore: "</client>"
+    block: |
+      <enrollment>
+        <enabled>yes</enabled>
+        <groups>{{ 'dmz' if 'dmz' in group_names else 'internal' }}</groups>
+      </enrollment>
   notify: restart wazuh-agent
 
 - name: Install auditd (provides /etc/audit/rules.d and augenrules)

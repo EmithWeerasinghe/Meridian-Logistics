@@ -116,6 +116,21 @@
       </localfile>
   notify: restart wazuh-manager
 
+- name: Ingest Suricata eve.json into the manager (network detections)
+  # Suricata writes eve.json locally on the defender; the manager reads it so the
+  # built-in Suricata decoder yields data.alert.signature, which the Meridian IDS
+  # rules (100113/100131/100142) key on. Without this, eve alerts never correlate.
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} meridian suricata -->"
+    insertbefore: "</ossec_config>"
+    block: |
+      <localfile>
+        <log_format>json</log_format>
+        <location>/var/log/suricata/eve.json</location>
+      </localfile>
+  notify: restart wazuh-manager
+
 - name: Create the range dataset/replay directories
   ansible.builtin.file:
     path: "{{ item }}"

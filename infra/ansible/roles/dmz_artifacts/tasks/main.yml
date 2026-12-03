@@ -5,16 +5,19 @@
 # and no SSH key to internal anywhere on this host.
 
 - name: Create backup directory
+  # World-traversable so the Stage-3 web shell (portal user) can reach the
+  # capture — the capture is the intended Stage-4 loot (control F8: it holds only
+  # the svc-sync auth). Reads are caught by auditd (-w /var/backups/ops).
   ansible.builtin.file:
     path: /var/backups/ops
     state: directory
-    mode: "0750"
+    mode: "0755"
 
 - name: Place the generated capture
   ansible.builtin.copy:
     src: "{{ meridian_root }}/artifacts/out/sync.pcap"
     dest: "/var/backups/ops/sync-{{ ansible_date_time.date | default('20260101') }}.pcap"
-    mode: "0640"
+    mode: "0644"
 
 - name: Create the portal uploads directory
   ansible.builtin.file:

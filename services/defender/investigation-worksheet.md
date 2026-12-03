@@ -42,19 +42,20 @@ you confirm each stage. Rule IDs and techniques are in `ATTACK-MAP.md`.
 - **Findings:** ______________________________________________
 
 ### Stage 6 — Git-history credential + account pivot
-- **Gap to author:** 100151 — svc-sync reading `/opt/src/meridian-infra`.
-- **Alert:** 100152 — su svc-sync → ops-deploy.
+- **Alert:** 100151 — svc-sync reading `/opt/src/meridian-infra` (auditd `meridian_repo`).
+- **Alert:** 100152 — SSH login as ops-deploy from the DMZ (10.10.10.10).
 - **ATT&CK:** T1552.001, T1078
 - **Findings:** ______________________________________________
 
 ### Stage 7 — Password store + account pivot
-- **Gap to author:** 100161 — execution of `/opt/vault/unlock.py`.
-- **Alert:** 100162 — su ops-deploy → svc-admin.
+- **Alert:** 100161 — read of the `/opt/vault` password store (auditd `meridian_vault`).
+- **Alert:** 100162 — SSH login as svc-admin from the DMZ (10.10.10.10).
 - **ATT&CK:** T1555, T1078
 - **Findings:** ______________________________________________
 
 ### Stage 8 — Privilege escalation (sudo / PATH hijack)
-- **Alert:** 100171 (sudo helper), 100172 (root exec from a user-writable path)
+- **Alert:** 100171 (sudo helper invoked), 100173 (helper's `tar` is an attacker
+  shell script run as root), 100172 (same hijack with a compiled binary)
 - **ATT&CK:** T1548.003, T1574.007
 - **Response:** which binary name was hijacked? what should the fix be
   (see `solutions/stage-08-path-hijack.md` mitigation diff)?

@@ -15,9 +15,13 @@ bot opens on a timer. The web flag lives behind the admin session (F2), so a
 plain GET never reveals it: a payload must steal the supervisor cookie (not
 HttpOnly) or act within the bot's session (e.g. fetch an admin-only page).
 """
+import logging
 import os
+import re
+import socket
 import sqlite3
 from functools import wraps
+from logging.handlers import RotatingFileHandler
 
 from flask import (Flask, Response, abort, g, redirect, render_template,
                    render_template_string, request, session, url_for)
@@ -27,6 +31,59 @@ from werkzeug.utils import secure_filename
 IMAGE_MAGIC = (b"GIF89a", b"GIF87a")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Attack indicators used only to tag the audit log (not for input filtering —
+# the app stays deliberately vulnerable; this just gives the SIEM a signal).
+SQLI_RE = re.compile(r"('|--|/\*|\bUNION\b|\bSELECT\b|\bOR\b\s+\d|\bAND\b\s+\d)", re.I)
+XSS_RE = re.compile(r"(<\s*script|onerror\s*=|onload\s*=|javascript:|<\s*img|<\s*svg|document\.cookie)", re.I)
+
+# Structured audit log shipped to the Wazuh manager (agent-dmz.conf reads
+# /var/log/meridian/portal.log as syslog). Lines are tagged "meridian-portal"
+# so the decoder/rules (local_rules.xml 100100+) pick them up.
+_AUDIT_PATH = os.environ.get("PORTAL_AUDIT_LOG", "/var/log/meridian/portal.log")
+
+
+def _build_audit_logger():
+    log = logging.getLogger("meridian.portal.audit")
+    log.setLevel(logging.INFO)
+    log.propagate = False
+    if not log.handlers:
+        fmt = logging.Formatter(
+            f"%(asctime)s {socket.gethostname()} meridian-portal: %(message)s",
+            datefmt="%b %d %H:%M:%S",
+        )
+        try:
+            os.makedirs(os.path.dirname(_AUDIT_PATH), exist_ok=True)
+            h = RotatingFileHandler(_AUDIT_PATH, maxBytes=5_000_000, backupCount=3)
+        except OSError:
+            h = logging.StreamHandler()  # fall back; never crash the request path
+        h.setFormatter(fmt)
+        log.addHandler(h)
+    return log
+
+
+_AUDIT = _build_audit_logger()
+
+
+def _q(v):
+    """Quote a value for the audit line (collapse quotes/newlines, cap length)."""
+    return '"' + str(v).replace('"', "'").replace("\n", " ")[:160] + '"'
+
+
+def _req_src():
+    xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return xff or (request.remote_addr or "-")
+
+
+def _req_ua():
+    return (request.headers.get("User-Agent") or "-").replace("\n", " ")[:200]
+
+
+def _audit(line):
+    try:
+        _AUDIT.info(line)
+    except Exception:  # noqa: BLE001 — logging must never break the app
+        pass
 
 
 def create_app():
@@ -89,6 +146,13 @@ def create_app():
                     return redirect(url_for("login", next=request.path))
                 if session.get("role") != role:   # F2/F6: server-side gate
                     abort(403)
+                if role == "admin":
+                    ua = _req_ua()
+                    # Browsers (and the HeadlessChrome review bot) send "Mozilla";
+                    # python-requests/curl/wget/Go-http do not -> flag a tool/replay.
+                    replay = " replay=1" if "Mozilla" not in ua else ""
+                    _audit(f"event=admin_access path={_q(request.path)} "
+                           f"src={_req_src()} ua={_q(ua)}{replay}")
                 return view(*args, **kwargs)
             return wrapped
         return decorator
@@ -129,6 +193,8 @@ def create_app():
             username = request.form.get("username", "")
             password = request.form.get("password", "")
             db = get_db()
+            injected = bool(SQLI_RE.search(username) or SQLI_RE.search(password))
+            sqli = " sqli=1" if injected else ""
 
             # VULNERABLE: string-built, no bound parameters. Scoped to the
             # agents-only table and selects just the id (control F1).
@@ -151,6 +217,9 @@ def create_app():
                     session["user"] = agent["username"]
                     session["role"] = "agent"
                     session["display"] = agent["display_name"]
+                    outcome = "bypass" if injected else "success"
+                    _audit(f"event=login outcome={outcome} user={_q(username)} "
+                           f"src={_req_src()} ua={_q(_req_ua())}{sqli}")
                     return redirect(_safe_next(url_for("portal")))
 
             # Staff path: parameterized and hashed — not injectable.
@@ -163,8 +232,13 @@ def create_app():
                 session["user"] = staff["username"]
                 session["role"] = "admin"
                 session["display"] = "Supervisor"
+                _audit(f"event=login outcome=success user={_q(username)} "
+                       f"src={_req_src()} ua={_q(_req_ua())}{sqli}")
                 return redirect(_safe_next(url_for("admin_review")))
 
+            outcome = "sqli" if injected else "fail"
+            _audit(f"event=login outcome={outcome} user={_q(username)} "
+                   f"src={_req_src()} ua={_q(_req_ua())}{sqli}")
             error = "We couldn't sign you in. Check your credentials and try again."
         return render_template("login.html", error=error)
 
@@ -210,6 +284,9 @@ def create_app():
                 (ship["id"], session["user"], body),
             )
             db.commit()
+            xss = 1 if XSS_RE.search(body) else 0
+            _audit(f"event=note_create ship={_q(code)} xss={xss} "
+                   f"src={_req_src()} ua={_q(_req_ua())}")
         return redirect(url_for("shipment", code=code))
 
     # ---- supervisor area (admin session only) ----

@@ -19,6 +19,14 @@
     system: true
     shell: /usr/sbin/nologin
 
+- name: Create the portal audit-log directory (shipped to Wazuh)
+  ansible.builtin.file:
+    path: /var/log/meridian
+    state: directory
+    owner: portal
+    group: portal
+    mode: "0755"
+
 - name: Install runtime packages (pinned)
   ansible.builtin.apt:
     name:

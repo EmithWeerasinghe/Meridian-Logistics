@@ -1,23 +1,31 @@
 ## Meridian chain host auditing (rendered per host from meridian.rules.j2).
-## Tags the events the Wazuh rules (local_rules.xml) key on. Watches are emitted
-## only for paths that exist on the given host, so augenrules --load does not
-## fail with "No such file or directory" on a watch for another host's path.
+## Each watch uses a DEDICATED key so the Wazuh rule can identify the stage from
+## audit.key alone (auditd puts the key on the SYSCALL record but the filename on
+## a separate PATH record, so rules key on the watch, not the path). Watches are
+## emitted only for paths that exist on the given host.
 
-# Stage 3 — shells spawned by the web stack (gunicorn/python3 -> sh)
--a always,exit -F arch=b64 -S execve -F exe=/usr/bin/dash -F key=meridian_exec
--a always,exit -F arch=b64 -S execve -F exe=/bin/sh     -F key=meridian_exec
 {% if 'dmz' in group_names %}
+# Stage 3 — shells spawned BY THE WEB USER (gunicorn worker -> sh/bash). Scoped to
+# the `portal` account (auditctl resolves the name) so ordinary system and login
+# shells do not alert; only a web-triggered shell carries this key.
+-a always,exit -F arch=b64 -S execve -F uid=portal -F exe=/usr/bin/dash -F key=meridian_shell
+-a always,exit -F arch=b64 -S execve -F uid=portal -F exe=/bin/sh       -F key=meridian_shell
+-a always,exit -F arch=b64 -S execve -F uid=portal -F exe=/usr/bin/bash -F key=meridian_shell
 
 # Stage 4 — reads of the backup capture (dmz)
--w /var/backups/ops -p r -k meridian_file
+-w /var/backups/ops -p r -k meridian_backup
 {% endif %}
 {% if 'internal' in group_names %}
 
 # Stage 6 — reads of the infra checkout (internal)
--w /opt/src/meridian-infra -p r -k meridian_file
-# Stage 7 — vault unlock wrapper execution (internal)
--w /opt/vault/unlock.py -p x -k meridian_exec
+-w /opt/src/meridian-infra -p r -k meridian_repo
+# Stage 7 — reads of the vault (unlock.py is run as `python3 unlock.py`, i.e. the
+# script is READ by the interpreter; secrets.bin is read too). A read watch on the
+# directory catches the whole vault access with a dedicated key.
+-w /opt/vault -p r -k meridian_vault
 {% endif %}
 
-# Stage 8 — any execve running as root (catches PATH-hijacked binaries)
--a always,exit -F arch=b64 -S execve -F euid=0 -F key=meridian_exec
+# Stage 8 — execve running as root but STARTED FROM A REAL USER SESSION
+# (auid>=1000, i.e. someone escalated via sudo). Excludes system daemons
+# (auid=unset) so this does not flood; the SIEM then filters to the hijack shape.
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=4294967295 -F key=meridian_rootexec
