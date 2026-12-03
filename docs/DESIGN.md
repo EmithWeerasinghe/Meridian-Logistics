@@ -20,8 +20,8 @@ engagement:
 - **Red (offensive):** enumerate, exploit, and move laterally across the
   environment to capture flags.
 - **Blue (defensive):** observe the resulting telemetry on a dedicated
-  monitoring host, confirm that attacker activity is detected, and tune or
-  author detections where coverage is missing.
+  monitoring host, confirm that attacker activity is detected, and validate or
+  tune the pre-deployed detections.
 
 The exercise is designed to be completed by one person on a single laptop. It
 has no scoring server, no team infrastructure, and no dependence on external
@@ -32,7 +32,7 @@ network services.
 The scenario rewards the player for connecting offensive actions to defensive
 signal. Each flag is paired with an expected detection outcome so the player can
 verify, after capturing a flag, whether the activity that earned it was visible
-to the defender host — and, if not, close the gap.
+to the defender host, and validate the detection that fires on it.
 
 ---
 
@@ -183,8 +183,8 @@ Subnet placeholder: `10.10.10.0/24` (private, isolated).
 - **Stack:** a SIEM/EDR platform **plus** Suricata for network intrusion
   detection.
 - **Guest OS:** Linux (distribution TBD — see Section 10).
-- **Purpose in exercise:** validate detections for each red-team action; author
-  or tune rules where coverage is missing.
+- **Purpose in exercise:** validate detections for each red-team action, and tune
+  or extend the pre-deployed rules.
 
 > **Open decision (D3) — unresolved per the brief:** The brief specifies
 > "**Wazuh or ELK** + Suricata." These are not silently reconciled here. Both
@@ -571,8 +571,9 @@ detection.
 should fire. Stages 6–7 are offline cryptanalysis with little network signal by
 design — detection there is deliberately host/file-access-based, teaching the
 player that at-rest secret handling is caught by endpoint telemetry, not the
-wire. A subset of these detections is intentionally left unbuilt as the
-blue-team authoring objective.
+wire. All of these detections ship pre-deployed and live-verified on
+`meridian-defender`; validating and tuning them against the raw telemetry is the
+blue-team objective.
 
 ---
 

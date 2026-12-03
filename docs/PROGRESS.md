@@ -10,7 +10,8 @@ what has actually been tested, and at which level.
 
 - **Original location:** a temporary, session-scoped workspace directory that is
   removed when the session ends (path omitted — it carries no project value).
-- **Preserved copy (permanent):** `C:\Users\USER\Documents\meridian-logistics`
+- **Preserved copy (permanent):** the permanent local project directory
+  (`meridian-logistics/`; absolute host path omitted — it carries no project value)
 - **Verification:** 152/152 source files copied; key files present; SHA-256 of
   sampled files match; no caches, virtual-env, VM disks, or generated artifacts
   copied. The original has **not** been deleted.
@@ -177,7 +178,7 @@ backend, routes, progress logic, and tests were untouched.
 
 ## 8. Local Git repository (milestone)
 
-The permanent project at `C:\Users\USER\Documents\meridian-logistics` was turned
+The permanent project directory (`meridian-logistics/`) was turned
 into a local Git repository.
 
 - **Directory verified** as the permanent project (not the temporary workspace).

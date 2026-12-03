@@ -11,5 +11,6 @@ less dataset/MANIFEST.md        # what each file holds
 
 `queries.md` gives one `grep`/`jq` per stage that pulls the matching event out of
 the dataset — the offline equivalent of each detection rule. Confirm every stage
-is present, then try writing the four missing detections (see `../ATTACK-MAP.md`)
-and testing them against these logs before deploying to Wazuh.
+is present, then validate the deployed detections against these logs and
+experiment with tuning or new rules (see `../ATTACK-MAP.md`) before shipping them
+to Wazuh.

@@ -4,8 +4,8 @@ A single-player, medium-difficulty **purple-team** cyber range for a fictional
 freight company. You work an intrusion from the public perimeter all the way to
 root on the internal host across **eight stages / three flags**, then switch
 seats and confirm the very same activity from the defender's side — reading the
-telemetry, verifying what fired, and writing the detections that are left for
-you.
+telemetry, verifying what fired, and validating or tuning the detections mapped
+to every stage.
 
 The range runs entirely on an **isolated, offline** VMware network. Every flag
 and secret is derived per build from a random seed; nothing sensitive is stored
@@ -41,8 +41,9 @@ signal it leaves behind, so the exercise trains both halves of the purple team:
 - **Red** — a realistic, ordered kill chain: web exploitation, code execution,
   credential recovery, lateral movement, and privilege escalation.
 - **Blue** — a working SIEM (Wazuh) and network IDS (Suricata) on a dedicated
-  defender host. Several detections fire out of the box; a few are deliberately
-  left **unwritten** as your detection-engineering objective.
+  defender host. All 8 stages ship with pre-deployed Wazuh and Suricata
+  detections that fire out of the box, paired with an offline dataset and replay
+  mode for detection engineering and rule tuning.
 
 **Learning objectives**
 
@@ -109,7 +110,7 @@ flowchart LR
 | 4 | DMZ foothold | Credential recovery (PCAP) | |
 | 5 | Pivot to internal | Lateral SSH | ★ **user** |
 | 6 | Infra repository | Secret in Git history | |
-| 7 | Credential vault | Encrypted store (XOR / AES-CTR) | |
+| 7 | Credential vault | Encrypted store (AES-CTR) | |
 | 8 | Privilege escalation | sudo `PATH` hijack | ★ **root** |
 
 > A rendered copy of this diagram is in [`docs/img/attack-chain.png`](docs/img/attack-chain.png).
@@ -125,16 +126,17 @@ with **zero** false positives over a 10-minute benign-traffic baseline.
 
 ![Live detection coverage](docs/img/defender-detections.png)
 
-A few detections (marked `missing` in the coverage view) are intentionally left
-blank — writing them is the blue-team exercise. See
+All 8 stages (13 custom Wazuh and Suricata rules) ship pre-deployed and
+live-verified on `meridian-defender`. See
 [`services/defender/ATTACK-MAP.md`](services/defender/ATTACK-MAP.md) for the full
 rule-to-technique mapping and [`docs/player/DEFENDER-GUIDE.md`](docs/player/DEFENDER-GUIDE.md)
 for the blue-team walkthrough.
 
 > **Note on the SIEM UI:** Lite mode runs Wazuh headless (manager + indexer, no
-> web dashboard) to fit a 16 GB laptop. Detections are read from the manager's
-> `alerts.json` and surfaced in the local console's **Detections** tab. The
-> screenshot above is a rendered summary of that live alert stream.
+> web dashboard) to fit a 16 GB laptop. The screenshot above is a rendered
+> summary of meridian-defender's alerts.json from a verified end-to-end run,
+> while the local console's Detections tab provides the stage-by-stage detection
+> mapping.
 
 ---
 
@@ -235,7 +237,7 @@ via `ansible_local`, pinned to the version in `versions.env`.
 
 5. **Switch to blue.** When the offensive path is done, work the same engagement
    as a defender using [`docs/player/DEFENDER-GUIDE.md`](docs/player/DEFENDER-GUIDE.md):
-   review the telemetry, confirm what fired, and write the `missing` detections.
+   review the telemetry, confirm what fired, and practice tuning or extending the ruleset.
 
 **Spoiler-graded docs:** [`WALKTHROUGH.md`](docs/player/WALKTHROUGH.md) (full
 solution), [`HINTS.md`](docs/player/HINTS.md) (three graded hints per stage),

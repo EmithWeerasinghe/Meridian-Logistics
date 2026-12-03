@@ -20,8 +20,8 @@ python app.py                        # http://127.0.0.1:5000
   `artifacts/chain.yml`. Nothing is sent off the host.
 - **Progress** — captured flags and revealed hints persist in
   `instance/progress.db` (SQLite).
-- **Detections** — `/coverage` renders `coverage.yml` (which rules fire per
-  stage, and the authoring gaps).
+- **Detections** — `/coverage` renders `coverage.yml` (which rule fires per
+  stage; all eight stages ship pre-deployed and verified on the defender).
 - **Reset / shut down / help** — clear progress, stop the server, and usage docs.
 
 Styling is intentionally plain. If flags aren't configured yet, the dashboard

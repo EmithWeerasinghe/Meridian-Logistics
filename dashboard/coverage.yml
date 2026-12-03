@@ -1,6 +1,6 @@
 # Detection coverage matrix (docs/DESIGN.md §9).
-# status: built | missing | verified
-#   "missing" entries are the intended blue-team authoring objective.
+# status: built  (all eight stages ship pre-deployed, active, and verified on
+#                 meridian-defender — 13 custom Wazuh/Suricata/auditd rules).
 stages:
   - id: 1
     name: SQLi login bypass
@@ -16,7 +16,7 @@ stages:
     name: Polyglot SSTI
     signal: Image-typed upload with template syntax; worker spawns a shell
     source: web logs + host telemetry + Suricata
-    status: missing
+    status: built
   - id: 4
     name: PCAP
     signal: Cleartext FTP auth dmz↔internal; portal reads /var/backups
@@ -28,15 +28,15 @@ stages:
     source: Suricata flow + internal SSH log
     status: built
   - id: 6
-    name: XOR
-    signal: Unusual read of the backup store; rapid user pivot
-    source: host file-access + correlation
-    status: missing
+    name: Git history
+    signal: Read of the infra Git checkout (/opt/src); secret recovered from history; pivot to ops-deploy
+    source: host file-access (auditd) + internal SSH log
+    status: built
   - id: 7
-    name: AES-CTR
+    name: AES-CTR vault
     signal: Unlock wrapper execution; switch to svc-admin
     source: host process + auth telemetry
-    status: missing
+    status: built
   - id: 8
     name: PATH hijack
     signal: sudo helper runs a binary from a user-writable path as root

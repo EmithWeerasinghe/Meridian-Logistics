@@ -182,7 +182,10 @@ def create_app():
 
     @app.route("/submit", methods=["POST"])
     def submit():
-        stage_id = int(request.form.get("stage", "0"))
+        try:
+            stage_id = int(request.form.get("stage", "0"))
+        except (TypeError, ValueError):
+            abort(404)
         value = request.form.get("flag", "").strip()
         s = stage_by_id.get(stage_id)
         if not s or not s["flag"]:

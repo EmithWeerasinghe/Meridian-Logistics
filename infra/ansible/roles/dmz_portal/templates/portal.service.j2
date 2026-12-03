@@ -7,10 +7,9 @@ Wants=network-online.target
 User=portal
 WorkingDirectory=/opt/portal
 Environment=PORTAL_DB=/opt/portal/instance/portal.db
-Environment=PORTAL_SECRET_KEY={{ portal_secret_key }}
-Environment=WEB_FLAG={{ web_flag }}
-Environment=PORTAL_ADMIN_USER={{ portal_admin_user }}
-Environment=PORTAL_ADMIN_PASSWORD={{ portal_admin_password }}
+# Secrets (flag, admin creds, secret key) come from a 0600 root-owned file so
+# they are not exposed in the world-readable unit (/etc/systemd/system is 0644).
+EnvironmentFile=/etc/meridian/portal.env
 ExecStart=/opt/portal/.venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 wsgi:app
 Restart=on-failure
 

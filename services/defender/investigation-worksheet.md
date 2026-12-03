@@ -2,7 +2,7 @@
 
 Work the incident from the defender host. For each stage: find the alert,
 confirm it in the raw logs, note the ATT&CK technique, and decide the response.
-Four detections are missing by design — write them where marked.
+All detections are deployed; validate each against the raw logs and tune where noted.
 
 How to use: open the **Meridian SOC** dashboard, then fill the findings column as
 you confirm each stage. Rule IDs and techniques are in `ATTACK-MAP.md`.
@@ -19,14 +19,15 @@ you confirm each stage. Rule IDs and techniques are in `ATTACK-MAP.md`.
 ### Stage 2 — Stored XSS + session theft
 - **Alert:** 100111 (payload stored), 100112 (admin session from a non-browser client)
 - **Confirm:** `event=note_create xss=1`; then `event=admin_access ua=python…`.
-- **Gap to author:** admin-bot egress (100113 / Suricata 1000002) — write the
-  Wazuh correlation that raises on the eve `MERIDIAN adminbot egress` alert.
+- **Replay-only:** admin-bot egress (100113 / Suricata 1000002) — fires when the
+  recorded capture is replayed (`make replay`); validate it against the eve
+  `MERIDIAN adminbot egress` alert.
 - **ATT&CK:** T1059.007, T1539, T1550.004, (T1048)
 - **Findings:** ______________________________________________
 
 ### Stage 3 — RCE on the DMZ (polyglot → SSTI)
-- **Gap to author:** rule 100121 — gunicorn/python3 spawning a shell (auditd).
-- **Confirm:** auditd `key="meridian_exec"` with `comm="sh" ppid_comm="gunicorn"`.
+- **Alert:** rule 100121 — gunicorn/python3 spawning a shell (auditd `meridian_shell`).
+- **Confirm:** auditd `key="meridian_shell"` with `comm="sh" ppid_comm="gunicorn"`.
 - **ATT&CK:** T1190, T1059.004
 - **Findings:** ______________________________________________
 

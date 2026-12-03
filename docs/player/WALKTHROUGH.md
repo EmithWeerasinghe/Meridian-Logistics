@@ -157,7 +157,7 @@ cat /root/root.txt
 ## After the chain
 
 We recommend turning the engagement around. Each stage above left a trace on the
-defender host; some of those traces already raise an alert, and some do not. The
+defender host, and every one raises a pre-deployed alert. The
 [defender's guide](DEFENDER-GUIDE.md) walks through the telemetry, shows which
-detections fire, and points you at the ones we deliberately left unwritten so you
-can author them yourself.
+detections fire, and has you validate and tune the ruleset against the raw
+evidence.

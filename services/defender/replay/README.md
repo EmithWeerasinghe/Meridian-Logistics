@@ -19,5 +19,5 @@ What it does:
   or appends the recorded `eve.json` if `tcpreplay` or the capture is absent.
 
 Then open the **Meridian SOC** dashboard and work the
-`../investigation-worksheet.md`. Every built rule should fire; the four gaps stay
-dark until you author them.
+`../investigation-worksheet.md`. Every stage's rule is deployed and should fire;
+the two network signatures (Stages 2 and 4) fire on replay of the recorded capture.

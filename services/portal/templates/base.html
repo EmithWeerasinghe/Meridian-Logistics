@@ -9,7 +9,10 @@
 <body>
   <!-- ops: legacy portal backup still live at /static/legacy/portal_login.py.bak — remove before launch -->
   <header class="site-header">
-    <div class="brand"><a href="{{ url_for('index') }}">Meridian Logistics</a></div>
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 20 L9 7 L13 14 L16 9 L22 20 Z" fill="currentColor"/></svg>
+      <a href="{{ url_for('index') }}">Meridian Logistics</a>
+    </div>
     <nav>
       <a href="{{ url_for('track') }}">Track</a>
       {% if session.get('role') == 'agent' %}<a href="{{ url_for('portal') }}">Partner Portal</a>{% endif %}

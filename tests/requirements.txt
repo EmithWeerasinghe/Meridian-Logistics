@@ -3,3 +3,8 @@ pytest==8.3.3
 paramiko==3.5.0
 requests==2.32.3
 PyYAML==6.0.2
+scapy==2.8.0
+# test_dashboard.py imports dashboard/app.py; mirror the dashboard pins so
+# `make test` runs cleanly on a fresh environment.
+Flask==3.0.3
+Werkzeug==3.0.4
