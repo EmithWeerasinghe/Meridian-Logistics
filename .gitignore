@@ -41,6 +41,9 @@ instance/
 *.swp
 .idea/
 .vscode/
+.claude/
+.cursor/
+.aider*
 
 # Run evidence holds build-specific, seed-derived flags/credentials.
 docs/evidence/

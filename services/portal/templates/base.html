@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Meridian Logistics{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a84ff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17 L9 7 L12 12 L15 7 L21 17'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
 </head>
 <body>
   <!-- ops: legacy portal backup still live at /static/legacy/portal_login.py.bak — remove before launch -->
   <header class="site-header">
     <div class="brand">
-      <svg class="mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 20 L9 7 L13 14 L16 9 L22 20 Z" fill="currentColor"/></svg>
+      <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 L9 7 L12 12 L15 7 L21 17"/></svg>
       <a href="{{ url_for('index') }}">Meridian Logistics</a>
     </div>
     <nav>
