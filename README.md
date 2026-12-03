@@ -61,14 +61,15 @@ Three virtual machines sit on a single **host-only, no-internet** segment
 everything deeper is reached by moving *through* the network.
 
 ```mermaid
-flowchart TB
+flowchart LR
   op["Operator workstation<br/>10.10.10.1"]
   subgraph seg["Isolated segment — 10.10.10.0/24 (no internet)"]
+    direction TB
     dmz["meridian-dmz<br/>10.10.10.10<br/>web portal (perimeter)"]
     int["meridian-internal<br/>10.10.10.20<br/>wiki, git, services"]
     def["meridian-defender<br/>10.10.10.30<br/>monitoring + network IDS"]
   end
-  op -->|"HTTP"| dmz
+  op ==>|"HTTP"| dmz
   dmz -->|"pivot"| int
   dmz -. "host + network logs" .-> def
   int -. "host logs" .-> def
@@ -216,6 +217,8 @@ via `ansible_local`, pinned to the version in `versions.env`.
 2. **Begin at the perimeter.** From your operator workstation you can reach only
    the partner portal at `http://10.10.10.10`. Everything else is earned by
    moving through the network.
+
+   ![Partner portal sign-in](docs/img/portal-login.png)
 
 3. **Work the stages in order.** Each stage briefs you in the console and hands
    you what the next one needs. Capture the three flags — **web**, **user**,
