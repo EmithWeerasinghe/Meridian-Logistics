@@ -1,0 +1,53 @@
+---
+# Install the Wazuh agent and point it at meridian-defender.
+# Pinned to wazuh_version (group_vars/all/versions.yml).
+
+- name: Install Wazuh agent (pinned)
+  ansible.builtin.apt:
+    deb: "https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_{{ wazuh_version }}-1_amd64.deb"
+  # On the isolated network, mirror the .deb locally and verify its checksum.
+
+- name: Register the manager address
+  ansible.builtin.lineinfile:
+    path: /var/ossec/etc/ossec.conf
+    regexp: "<address>.*</address>"
+    line: "      <address>{{ meridian_hosts.defender }}</address>"
+  notify: restart wazuh-agent
+
+- name: Remove any invalid bare <groups> element from the agent config
+  # Wazuh rejects <groups> as a direct child of <client> ("Invalid element:
+  # 'groups'"). The valid place is inside <enrollment> (added below).
+  ansible.builtin.lineinfile:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '^\s*<groups>.*</groups>\s*$'
+    state: absent
+  notify: restart wazuh-agent
+
+- name: Enroll the agent into its host group
+  # The agent must declare its group AT ENROLLMENT so the manager serves it the
+  # matching shared agent.conf (audit.log / portal.log / nginx / gitea forwarding).
+  # Without this the agent lands in 'default' and only the stock localfiles
+  # (auth.log, syslog) are shipped, so the auditd/portal detections stay dark.
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "    <!-- {mark} meridian enrollment -->"
+    insertbefore: "</client>"
+    block: |
+      <enrollment>
+        <enabled>yes</enabled>
+        <groups>{{ 'dmz' if 'dmz' in group_names else 'internal' }}</groups>
+      </enrollment>
+  notify: restart wazuh-agent
+
+- name: Install auditd (provides /etc/audit/rules.d and augenrules)
+  ansible.builtin.apt:
+    name: auditd
+    state: present
+    update_cache: true
+
+- name: Install the chain auditd rules (host-side detection sources)
+  ansible.builtin.template:
+    src: "{{ meridian_root }}/services/defender/audit/meridian.rules.j2"
+    dest: /etc/audit/rules.d/meridian.rules
+    mode: "0640"
+  notify: reload auditd

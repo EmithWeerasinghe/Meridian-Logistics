@@ -1,0 +1,172 @@
+<!--
+  Meridian Logistics: detection rules, one group per attack stage.
+  Each rule is tagged with its MITRE ATT&CK technique(s). Rule IDs 100100+.
+  See ATTACK-MAP.md for the full stage -> rule -> technique table.
+
+  Matching idiom (validated against Wazuh 4.9.2 with wazuh-logtest):
+   * Host-log rules chain off the built-in base rule that already decodes the
+     line (sshd 5715, sudo group, auditd 80700) with <if_sid>/<if_group>, then
+     refine on DECODED fields (dstuser, srcip, command, audit.key, audit.exe).
+   * The portal app emits structured syslog lines tagged "meridian-portal";
+     rule 100100 is their base, children match the event with <match>/<regex>.
+   * Suricata eve.json is read by the manager (defender localfile); the built-in
+     Suricata decoder yields data.alert.signature, matched by <field>.
+  NOTE: <field name="full_log"> does NOT match in this build, never use it.
+-->
+<group name="meridian,">
+
+  <!-- ===================== Stage 1: SQLi login bypass ===================== -->
+  <!-- Base rule for all structured portal events (program_name meridian-portal). -->
+  <rule id="100100" level="0">
+    <decoded_as>meridian-portal</decoded_as>
+    <description>Meridian portal structured event</description>
+    <group>meridian_portal,</group>
+  </rule>
+
+  <rule id="100101" level="10">
+    <if_sid>100100</if_sid>
+    <match>sqli=1</match>
+    <description>Stage 1: SQL injection / auth-bypass on the portal agent login</description>
+    <mitre><id>T1190</id></mitre>
+    <group>meridian_stage1,sql_injection,</group>
+  </rule>
+
+  <!-- ============== Stage 2: stored XSS + admin cookie replay ============= -->
+  <rule id="100111" level="10">
+    <if_sid>100100</if_sid>
+    <match>xss=1</match>
+    <description>Stage 2: stored cross-site scripting payload saved to a shipment note</description>
+    <mitre><id>T1059.007</id></mitre>
+    <group>meridian_stage2,xss,</group>
+  </rule>
+  <rule id="100112" level="12">
+    <if_sid>100100</if_sid>
+    <match>replay=1</match>
+    <description>Stage 2: supervisor area accessed by a non-browser client (stolen cookie replay)</description>
+    <mitre><id>T1539</id><id>T1550.004</id></mitre>
+    <group>meridian_stage2,session_hijack,</group>
+  </rule>
+  <!-- Suricata corroboration (replay path): fires when eve.json carries the sig. -->
+  <rule id="100113" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature">MERIDIAN adminbot egress</field>
+    <description>Stage 2: admin bot made an outbound connection to a non-portal host (cookie exfil)</description>
+    <mitre><id>T1048</id></mitre>
+    <group>meridian_stage2,exfiltration,</group>
+  </rule>
+
+  <!-- ============= Stage 3: polyglot upload -> SSTI -> web shell ========== -->
+  <rule id="100121" level="13">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">meridian_shell</field>
+    <description>Stage 3: the DMZ web stack spawned a shell (web exploitation to RCE)</description>
+    <mitre><id>T1190</id><id>T1059.004</id></mitre>
+    <group>meridian_stage3,web_shell,</group>
+  </rule>
+
+  <!-- =============== Stage 4: cleartext credential recovery =============== -->
+  <!-- Suricata corroboration (replay path): cleartext FTP auth in the capture. -->
+  <rule id="100131" level="8">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature">MERIDIAN cleartext FTP credentials</field>
+    <description>Stage 4: cleartext FTP authentication observed on the segment</description>
+    <mitre><id>T1040</id></mitre>
+    <group>meridian_stage4,cleartext_creds,</group>
+  </rule>
+  <rule id="100132" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">meridian_backup</field>
+    <description>Stage 4: the ops packet-capture backup was read on the DMZ</description>
+    <mitre><id>T1552.001</id></mitre>
+    <group>meridian_stage4,creds_in_files,</group>
+  </rule>
+
+  <!-- ==================== Stage 5: lateral movement ====================== -->
+  <rule id="100141" level="10">
+    <if_sid>5715</if_sid>
+    <srcip>10.10.10.10</srcip>
+    <user>svc-sync</user>
+    <description>Stage 5: lateral SSH from the DMZ into internal as svc-sync</description>
+    <mitre><id>T1021.004</id><id>T1078</id></mitre>
+    <group>meridian_stage5,lateral_movement,</group>
+  </rule>
+  <!-- Suricata corroboration: east-west SSH seen on the segment (fires live). -->
+  <rule id="100142" level="8">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature">MERIDIAN east-west SSH dmz to internal</field>
+    <description>Stage 5: east-west SSH dmz->internal observed by the network IDS</description>
+    <mitre><id>T1021.004</id></mitre>
+    <group>meridian_stage5,lateral_movement,</group>
+  </rule>
+
+  <!-- ============= Stage 6: git-history recovery + user pivot ============= -->
+  <rule id="100151" level="8">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">meridian_repo</field>
+    <description>Stage 6: the meridian-infra repository was read (credential in git history)</description>
+    <mitre><id>T1552.001</id></mitre>
+    <group>meridian_stage6,creds_in_files,</group>
+  </rule>
+  <!-- The real pivot is an SSH login as ops-deploy from the DMZ (not su). -->
+  <rule id="100152" level="10">
+    <if_sid>5715</if_sid>
+    <srcip>10.10.10.10</srcip>
+    <user>ops-deploy</user>
+    <description>Stage 6: account pivot: SSH login as ops-deploy from the DMZ</description>
+    <mitre><id>T1078</id></mitre>
+    <group>meridian_stage6,account_pivot,</group>
+  </rule>
+
+  <!-- ================ Stage 7: weak-KDF vault -> svc-admin ================ -->
+  <!-- The vault is read by `python3 unlock.py`, which the stock rule 92600
+       ("Executed python script") matches first; chain off it so our higher-level
+       alert is reached (a sibling of 80700 would be skipped once 92600 matches). -->
+  <rule id="100161" level="10">
+    <if_sid>92600</if_sid>
+    <field name="audit.key">meridian_vault</field>
+    <description>Stage 7: the ops-deploy vault (/opt/vault) was accessed (password store)</description>
+    <mitre><id>T1555</id></mitre>
+    <group>meridian_stage7,password_store,</group>
+  </rule>
+  <rule id="100162" level="10">
+    <if_sid>5715</if_sid>
+    <srcip>10.10.10.10</srcip>
+    <user>svc-admin</user>
+    <description>Stage 7: account pivot: SSH login as svc-admin from the DMZ</description>
+    <mitre><id>T1078</id></mitre>
+    <group>meridian_stage7,account_pivot,</group>
+  </rule>
+
+  <!-- ============= Stage 8: sudo abuse / PATH hijack -> root ============== -->
+  <rule id="100171" level="12">
+    <if_group>sudo</if_group>
+    <field name="command">/usr/local/bin/meridian-maint</field>
+    <description>Stage 8: svc-admin ran the root backup helper via sudo</description>
+    <mitre><id>T1548.003</id></mitre>
+    <group>meridian_stage8,sudo,</group>
+  </rule>
+  <!-- Two shapes of the PATH-hijacked helper, both tagged meridian_rootexec
+       (a root exec started from a real user session, auid>=1000):
+       100172: a compiled fake binary run from a user-writable path (exe=/tmp/..).
+       100173: a fake `tar` that is a shell SCRIPT, so auditd records the
+                interpreter as exe (/usr/bin/bash) with comm="tar". The genuine
+                helper runs /usr/bin/tar, so comm=tar + a shell exe is the hijack. -->
+  <rule id="100172" level="14">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">meridian_rootexec</field>
+    <field name="audit.exe" type="pcre2">^/(tmp|home|var/tmp|dev/shm|run)/</field>
+    <description>Stage 8: root-context execution of a binary from a user-writable path (PATH hijack)</description>
+    <mitre><id>T1548.003</id><id>T1574.007</id></mitre>
+    <group>meridian_stage8,privilege_escalation,</group>
+  </rule>
+  <rule id="100173" level="14">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">meridian_rootexec</field>
+    <field name="audit.command">tar</field>
+    <field name="audit.exe" type="pcre2">/(ba|da)?sh$</field>
+    <description>Stage 8: the sudo helper's `tar` resolved to an attacker shell script as root (PATH hijack)</description>
+    <mitre><id>T1548.003</id><id>T1574.007</id></mitre>
+    <group>meridian_stage8,privilege_escalation,</group>
+  </rule>
+
+</group>

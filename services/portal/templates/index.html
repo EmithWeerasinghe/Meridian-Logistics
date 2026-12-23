@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Freight that stays on schedule.</h1>
+  <p>Meridian Logistics moves more than four million shipments a year across
+  North America, from full-truckload freight to residential last mile. Track a
+  shipment, or sign in to the partner portal to manage your account.</p>
+  <a class="btn" href="{{ url_for('track') }}">Track a shipment</a>
+</section>
+
+<section class="grid">
+  <div class="card">
+    <h3>Real-time tracking</h3>
+    <p>Milestone scans from pickup to proof of delivery, updated as your freight moves through our network.</p>
+  </div>
+  <div class="card">
+    <h3>Dedicated hubs</h3>
+    <p>Fourteen regional sorting hubs keep transit times short and predictable across the lower 48.</p>
+  </div>
+  <div class="card">
+    <h3>Partner portal</h3>
+    <p>Agents and brokers manage shipments, add handling notes, and coordinate exceptions in one place.</p>
+  </div>
+</section>
+
+<section class="panel">
+  <h3>Service updates</h3>
+  <p class="card" style="border:0;padding:.3rem 0;">Winter weather may affect transit times through the Midwest corridor this week. Allow an extra business day for shipments routed through the Columbus and Indianapolis hubs.</p>
+</section>
+{% endblock %}

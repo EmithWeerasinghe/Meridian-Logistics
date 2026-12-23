@@ -1,0 +1,3 @@
+# Solvers. Pinned (mirrors artifacts/requirements.txt).
+scapy==2.5.0
+pycryptodome==3.20.0

@@ -1,0 +1,4 @@
+2026-11-30T10:00:03+00:00 meridian-dmz meridian-portal: event=login outcome=bypass user="agent01' -- " src=10.10.10.1 ua="python-requests/2.31" sqli=1
+2026-11-30T10:02:47+00:00 meridian-dmz meridian-portal: event=note_create ship="MRD-48213" xss=1 src=10.10.10.1 ua="python-requests/2.31"
+2026-11-30T10:03:12+00:00 meridian-dmz meridian-portal: event=admin_access path="/admin/review" src=10.10.10.10 ua="Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/120.0"
+2026-11-30T10:05:40+00:00 meridian-dmz meridian-portal: event=admin_access path="/admin/dashboard" src=10.10.10.1 ua="python-requests/2.31" replay=1

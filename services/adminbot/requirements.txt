@@ -1,0 +1,2 @@
+# Headless admin reviewer (Stage 2). Pin mirrors versions.yml.
+playwright==1.47.0

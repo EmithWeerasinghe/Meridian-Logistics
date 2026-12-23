@@ -1,0 +1,32 @@
+%YAML 1.1
+---
+# Overrides merged into /etc/suricata/suricata.yaml by the defender_suricata role.
+# (Suricata requires every included file to start with the two lines above.)
+# Capture interface is eth1, the isolated 10.10.10.0/24 segment (see af-packet).
+
+vars:
+  address-groups:
+    HOME_NET: "[10.10.10.0/24]"
+    EXTERNAL_NET: "!$HOME_NET"
+
+af-packet:
+  - interface: eth1         # the isolated 10.10.10.0/24 segment (net.ifnames=0)
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+
+default-rule-path: /etc/suricata/rules
+rule-files:
+  - suricata.rules
+  - local.rules             # Meridian signatures
+
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: /var/log/suricata/eve.json
+      types:
+        - alert
+        - http
+        - dns
+        - flow

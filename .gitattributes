@@ -1,0 +1,25 @@
+# Normalize line endings. Files that run or are parsed inside the Linux guests
+# (shell scripts, Ansible/YAML, Jinja templates, Python, Vagrant/Packer config)
+# MUST keep LF so a Windows checkout (core.autocrlf) does not inject CRLF and
+# break the shebang or parsing on a fresh build.
+* text=auto
+
+*.sh      text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.j2      text eol=lf
+*.py      text eol=lf
+*.cfg     text eol=lf
+*.hcl     text eol=lf
+*.rules   text eol=lf
+*.nft     text eol=lf
+Vagrantfile  text eol=lf
+Makefile     text eol=lf
+versions.env text eol=lf
+
+# Binary artifacts (should be gitignored, but never normalize if present).
+*.box binary
+*.pcap binary
+*.gif binary
+*.bin binary
+*.iso binary

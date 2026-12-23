@@ -1,0 +1,17 @@
+[Unit]
+Description=Meridian partner portal (gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=portal
+WorkingDirectory=/opt/portal
+Environment=PORTAL_DB=/opt/portal/instance/portal.db
+# Secrets (flag, admin creds, secret key) come from a 0600 root-owned file so
+# they are not exposed in the world-readable unit (/etc/systemd/system is 0644).
+EnvironmentFile=/etc/meridian/portal.env
+ExecStart=/opt/portal/.venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 wsgi:app
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

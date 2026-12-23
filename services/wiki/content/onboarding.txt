@@ -1,0 +1,12 @@
+====== New engineer onboarding ======
+
+Welcome to the team. A few things to get you started on the internal network.
+
+  - Your account is provisioned by infrastructure (Priya). You get shell access
+    to meridian-internal only through the partner portal host.
+  - Clone the **meridian-infra** repo from Gitea and read the ''README.md''.
+  - Deploy and sync tooling lives in ''deploy/''. Read the comments before you
+    run anything against staging.
+  - Secrets never go in the wiki or in scripts. Use the encrypted ops store.
+
+Questions? Ask in the ops channel or ping Sam.

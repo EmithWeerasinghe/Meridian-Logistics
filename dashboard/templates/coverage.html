@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Detections · Meridian Logistics{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="section-title">Blue team</div>
+  <h1 style="font-size:22px">Detection coverage</h1>
+  <p class="muted">All 8 stages have active detection rules deployed and verified on
+  <code>meridian-defender</code>. Each row maps a stage to its signal, log source, and
+  rule status.</p>
+</div>
+<div class="card">
+  <table>
+    <thead><tr><th>#</th><th>Stage</th><th>Signal</th><th>Source</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for s in coverage %}
+      <tr>
+        <td>{{ s.id }}</td><td>{{ s.name }}</td><td class="muted">{{ s.signal }}</td>
+        <td class="muted">{{ s.source }}</td><td class="st-{{ s.status }}">{{ s.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

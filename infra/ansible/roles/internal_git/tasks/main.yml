@@ -1,0 +1,96 @@
+---
+# Gitea plus the meridian-infra repository, which carries
+# the Stage 6 material: a believable engineering history, the ops-deploy
+# credential committed then removed, and config/ops.enc (weak-KDF AES-CTR).
+# svc-sync (the pivot user) can read the checkout and run `git log`.
+# svc-admin's vault stays gated in /opt/vault (F4), so no stage is skipped.
+
+- name: Install git (required by Gitea at runtime and by the Stage 6 `git log`)
+  ansible.builtin.apt:
+    name: git
+    state: present
+    update_cache: true
+
+- name: Install Gitea binary (pinned)
+  ansible.builtin.get_url:
+    url: "https://dl.gitea.com/gitea/{{ gitea_version }}/gitea-{{ gitea_version }}-linux-amd64"
+    dest: /usr/local/bin/gitea
+    mode: "0755"
+  # On the isolated network, mirror the binary locally and verify its .sha256.
+
+- name: Create the gitea system group
+  ansible.builtin.group:
+    name: gitea
+    system: true
+
+- name: Create the gitea system user
+  ansible.builtin.user:
+    name: gitea
+    group: gitea
+    system: true
+    shell: /usr/sbin/nologin
+    home: /var/lib/gitea
+    create_home: true
+
+- name: Create Gitea directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: gitea
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /var/lib/gitea/custom, owner: gitea, mode: "0750" }
+    - { path: /var/lib/gitea/data,   owner: gitea, mode: "0750" }
+    - { path: /var/lib/gitea/log,    owner: gitea, mode: "0750" }
+    # Group-writable so gitea can persist the SECRET_KEY/INTERNAL_TOKEN it
+    # generates on first run (app.ini ships without them).
+    - { path: /etc/gitea,            owner: root,  mode: "0770" }
+
+- name: Deploy Gitea config
+  ansible.builtin.template:
+    src: "{{ meridian_root }}/services/git/app.ini.j2"
+    dest: /etc/gitea/app.ini
+    owner: root
+    group: gitea
+    mode: "0660"
+  notify: restart gitea
+
+- name: Install the Gitea systemd unit
+  ansible.builtin.template:
+    src: gitea.service.j2
+    dest: /etc/systemd/system/gitea.service
+    mode: "0644"
+  notify: restart gitea
+
+- name: Enable and start Gitea
+  ansible.builtin.systemd:
+    name: gitea
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Deploy the meridian-infra developer checkout
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/artifacts/out/meridian-infra/"
+    dest: /opt/src/meridian-infra/
+    mode: preserve
+
+- name: Make the checkout readable to the pivot user (Stage 6 input)
+  ansible.builtin.file:
+    path: /opt/src/meridian-infra
+    state: directory
+    recurse: true
+    owner: root
+    mode: u=rwX,g=rX,o=rX
+  # svc-sync lands here after the pivot and recovers ops-deploy from history
+  # or by decrypting config/ops.enc.
+
+- name: Allow the root-owned repo to be read with git by other users (Stage 6)
+  # Git 2.35.2+ refuses `git log` on a repo owned by a different user ("detected
+  # dubious ownership"); svc-sync needs to read the history, so mark it safe.
+  ansible.builtin.command:
+    cmd: git config --system --add safe.directory /opt/src/meridian-infra
+  register: gitsafe
+  changed_when: "'already' not in (gitsafe.stderr | default(''))"
+  failed_when: gitsafe.rc != 0 and 'already' not in (gitsafe.stderr | default(''))

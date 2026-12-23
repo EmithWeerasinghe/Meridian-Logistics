@@ -1,0 +1,150 @@
+---
+# Wazuh single-node, LEAN for the 5 GB Lite budget: manager + indexer only (the
+# dashboard is intentionally omitted, it is the heaviest component). Installed
+# with the pinned Wazuh 4.9 installation assistant, which generates the
+# certificates and filebeat pipeline. Blue-team review uses the agents + the
+# Wazuh API/CLI, and the offline/replay dataset (make offline / make replay).
+
+- name: Download the Wazuh installation assistant (pinned 4.9)
+  ansible.builtin.get_url:
+    url: "https://packages.wazuh.com/4.9/wazuh-install.sh"
+    dest: /root/wazuh-install.sh
+    mode: "0750"
+
+- name: Write the single-node config (indexer + server, no dashboard)
+  ansible.builtin.copy:
+    dest: /root/config.yml
+    mode: "0640"
+    content: |
+      nodes:
+        indexer:
+          - name: node-1
+            ip: {{ meridian_hosts.defender }}
+        server:
+          - name: node-1
+            ip: {{ meridian_hosts.defender }}
+
+- name: Generate certificates and config files
+  ansible.builtin.command:
+    cmd: bash /root/wazuh-install.sh --generate-config-files --ignore-check
+    chdir: /root
+    creates: /root/wazuh-install-files.tar
+
+- name: Install and configure the Wazuh indexer
+  ansible.builtin.command:
+    cmd: bash /root/wazuh-install.sh --wazuh-indexer node-1 --ignore-check
+    chdir: /root
+    creates: /etc/wazuh-indexer/opensearch.yml
+
+- name: Cap the indexer heap for Lite mode
+  ansible.builtin.lineinfile:
+    path: /etc/wazuh-indexer/jvm.options
+    regexp: "^-Xm[sx]"
+    line: "{{ item }}"
+  loop: ["-Xms1g", "-Xmx1g"]
+
+- name: Enable and start the indexer
+  ansible.builtin.systemd:
+    name: wazuh-indexer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Initialize the indexer security cluster (once)
+  ansible.builtin.command:
+    cmd: bash /root/wazuh-install.sh --start-cluster --ignore-check
+    chdir: /root
+    creates: /root/.meridian-cluster-init
+
+- name: Mark the cluster initialized
+  ansible.builtin.file:
+    path: /root/.meridian-cluster-init
+    state: touch
+    mode: "0600"
+
+- name: Install and configure the Wazuh manager (+ filebeat)
+  ansible.builtin.command:
+    cmd: bash /root/wazuh-install.sh --wazuh-server node-1 --ignore-check
+    chdir: /root
+    creates: /etc/filebeat/filebeat.yml
+
+# Deploy the custom decoders/rules BEFORE starting the manager: analysisd
+# validates them at startup, so a bad or stale file must not be on disk when the
+# manager (re)starts.
+- name: Deploy Meridian decoders and rules
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/services/defender/wazuh/{{ item.src }}"
+    dest: "/var/ossec/etc/{{ item.dest }}"
+    owner: wazuh
+    group: wazuh
+    mode: "0640"
+  loop:
+    - { src: local_decoder.xml, dest: decoders/local_decoder.xml }
+    - { src: local_rules.xml,   dest: rules/local_rules.xml }
+  notify: restart wazuh-manager
+
+- name: Enable and start the Wazuh manager
+  ansible.builtin.systemd:
+    name: wazuh-manager
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Create the dmz and internal agent groups
+  ansible.builtin.command:
+    cmd: "/var/ossec/bin/agent_groups -a -g {{ item }} -q"
+    creates: "/var/ossec/etc/shared/{{ item }}"
+  loop: [dmz, internal]
+
+- name: Deploy shared agent configs (log forwarding per group)
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/services/defender/wazuh/agent-{{ item }}.conf"
+    dest: "/var/ossec/etc/shared/{{ item }}/agent.conf"
+    mode: "0640"
+  loop: [dmz, internal]
+  notify: restart wazuh-manager
+
+- name: Tail the replay directory (defender-only mode)
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} meridian replay -->"
+    insertbefore: "</ossec_config>"
+    block: |
+      <localfile>
+        <log_format>syslog</log_format>
+        <location>/var/log/meridian-replay/*.log</location>
+      </localfile>
+  notify: restart wazuh-manager
+
+- name: Ingest Suricata eve.json into the manager (network detections)
+  # Suricata writes eve.json locally on the defender; the manager reads it so the
+  # built-in Suricata decoder yields data.alert.signature, which the Meridian IDS
+  # rules (100113/100131/100142) key on. Without this, eve alerts never correlate.
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} meridian suricata -->"
+    insertbefore: "</ossec_config>"
+    block: |
+      <localfile>
+        <log_format>json</log_format>
+        <location>/var/log/suricata/eve.json</location>
+      </localfile>
+  notify: restart wazuh-manager
+
+- name: Create the range dataset/replay directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /opt/range/dataset
+    - /opt/range/replay
+
+- name: Install the dataset and replay tool (off the synced mount)
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/services/defender/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: dataset/,         dest: /opt/range/dataset/, mode: "0644" }
+    - { src: replay/replay.sh, dest: /opt/range/replay/replay.sh, mode: "0755" }

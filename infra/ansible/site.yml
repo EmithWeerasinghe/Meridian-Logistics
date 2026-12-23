@@ -1,0 +1,5 @@
+---
+# Master playbook. Provisions each VM by group.
+- import_playbook: playbooks/dmz.yml
+- import_playbook: playbooks/internal.yml
+- import_playbook: playbooks/defender.yml

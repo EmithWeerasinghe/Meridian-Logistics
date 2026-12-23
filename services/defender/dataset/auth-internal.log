@@ -1,0 +1,4 @@
+2026-11-30T10:08:31+00:00 meridian-internal sshd[2041]: Accepted password for svc-sync from 10.10.10.10 port 51124 ssh2
+2026-11-30T10:14:02+00:00 meridian-internal sshd[2208]: Accepted password for ops-deploy from 10.10.10.10 port 51210 ssh2
+2026-11-30T10:21:49+00:00 meridian-internal sshd[2410]: Accepted password for svc-admin from 10.10.10.10 port 51388 ssh2
+2026-11-30T10:25:10+00:00 meridian-internal sudo:   svc-admin : TTY=pts/1 ; PWD=/home/svc-admin ; USER=root ; COMMAND=/usr/local/bin/meridian-maint

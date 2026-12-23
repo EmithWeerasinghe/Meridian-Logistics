@@ -1,0 +1,167 @@
+---
+# Stages 5-7: accounts, the user flag, and the gated secret chain on
+# meridian-internal. Binding controls (DESIGN §7.5):
+#   F4  /opt/vault is 0700 ops-deploy  -> svc-sync cannot skip to svc-admin.
+#   F5  no privesc groups; sudoers limited to svc-admin; helper target not writable.
+# Account passwords, flags, and the vault PIN derive from the build seed
+# (loaded from artifacts/out/secrets.generated.yml by the internal playbook).
+
+- name: Create chain accounts
+  ansible.builtin.user:
+    name: "{{ item }}"
+    shell: /bin/bash
+    groups: []          # F5: no docker/lxd/disk/adm/sudo
+    append: false
+  loop: [svc-sync, ops-deploy, svc-admin]
+
+- name: Set chain account passwords (from the build seed)
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    password: "{{ item.pw | password_hash('sha512') }}"
+  loop:
+    - { name: svc-sync,   pw: "{{ svc_sync_password }}" }
+    - { name: ops-deploy, pw: "{{ ops_deploy_password }}" }
+    - { name: svc-admin,  pw: "{{ svc_admin_password }}" }
+  no_log: true
+
+- name: Place the user flag (Stage 5 / S-09)
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/artifacts/out/user.txt"
+    dest: /home/svc-sync/user.txt
+    owner: svc-sync
+    group: svc-sync
+    mode: "0640"
+
+# Stage 6 lives on the git host (internal_git); nothing is planted here for it.
+
+# Create the gated directory before placing files in it (copy won't make parents).
+- name: Lock the vault directory to ops-deploy (F4)
+  ansible.builtin.file:
+    path: /opt/vault
+    state: directory
+    owner: ops-deploy
+    group: ops-deploy
+    mode: "0700"
+
+- name: Install pycryptodome (Crypto namespace) for the vault unlock tool (Stage 7)
+  # unlock.py does `from Crypto.Cipher import AES`. Debian's python3-pycryptodome
+  # ships the `Cryptodome` namespace instead, so install the PyPI build (which
+  # provides `Crypto`) system-wide. --break-system-packages: Debian is PEP 668.
+  ansible.builtin.pip:
+    name: pycryptodome
+    extra_args: "--break-system-packages"
+
+- name: Place the AES-CTR vault (Stage 7 / S-13, S-14), gated to ops-deploy
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/artifacts/out/{{ item }}"
+    dest: "/opt/vault/{{ item }}"
+    owner: ops-deploy
+    group: ops-deploy
+    mode: "0600"
+  loop: [secrets.bin, unlock.py]
+
+- name: Install the sudo maintenance helper (Stage 8 / S-16)
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/artifacts/sudo-helper/meridian-maint"
+    dest: /usr/local/bin/meridian-maint
+    owner: root
+    group: root
+    mode: "0755"       # root-owned, not writable by svc-admin (F5)
+
+- name: Create the helper's config directory
+  ansible.builtin.file:
+    path: /etc/meridian
+    state: directory
+    mode: "0755"
+
+- name: Seed a config directory for the helper to archive
+  ansible.builtin.copy:
+    dest: /etc/meridian/notes.conf
+    content: |
+      service=meridian
+      env=internal
+    mode: "0644"
+  # Real input for the backup; contains no secrets or flags.
+
+- name: "Grant svc-admin the helper via sudo (F5: restricted to svc-admin)"
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/artifacts/sudo-helper/meridian-maint.sudoers"
+    dest: /etc/sudoers.d/meridian-maint
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"
+
+- name: Make the Stage 8 PATH-hijack reachable (drop the global sudo secure_path)
+  # Debian sets `Defaults secure_path` globally, which overrides the caller's PATH
+  # even with !env_reset, neutralizing the intended hijack. Comment it so
+  # svc-admin's inherited PATH reaches the helper's bare `tar`. svc-admin still
+  # has only the single NOPASSWD command (F5 unchanged).
+  ansible.builtin.replace:
+    path: /etc/sudoers
+    regexp: '^(Defaults\s+secure_path=.*)$'
+    replace: '# \1   # disabled globally: Stage 8 sudo PATH hijack (see sudoers.d)'
+    validate: "/usr/sbin/visudo -cf %s"
+
+- name: Keep secure_path for the vagrant management user (dpkg/ansible need it)
+  # Dropping secure_path globally also strips /usr/sbin:/sbin from root's PATH
+  # under `sudo` (ansible become), breaking dpkg maintainer scripts. Restore it
+  # for vagrant only, so provisioning works while svc-admin keeps no secure_path.
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/meridian-vagrant-path
+    content: |
+      Defaults:vagrant secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"
+
+- name: Place the root flag (Stage 8 / S-17)
+  ansible.builtin.copy:
+    src: "{{ meridian_root }}/artifacts/out/root.txt"
+    dest: /root/root.txt
+    owner: root
+    group: root
+    mode: "0600"       # no readable flag store: root-only
+
+# --- Stage 8: assert the sudo helper is the ONLY route to root ---
+
+- name: Stat the root flag and the helper
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: root_paths
+  loop:
+    - /root/root.txt
+    - /usr/local/bin/meridian-maint
+
+- name: Assert the flag is root-only and the helper is not attacker-writable
+  ansible.builtin.assert:
+    that:
+      - root_paths.results[0].stat.pw_name == 'root'
+      - not root_paths.results[0].stat.rgrp and not root_paths.results[0].stat.roth
+      - root_paths.results[1].stat.pw_name == 'root'
+      - not root_paths.results[1].stat.wgrp and not root_paths.results[1].stat.woth
+    fail_msg: "Stage 8: root flag is readable, or the helper is writable by non-root."
+
+- name: Assert no directory in root's PATH is group/other-writable (no PATH shortcut)
+  # -L dereferences: on Debian usrmerge /bin and /sbin are symlinks (always 0777);
+  # the real targets (/usr/bin, /usr/sbin) carry the perms we need to check.
+  ansible.builtin.shell: >
+    for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+      [ -d "$d" ] && find -L "$d" -maxdepth 0 -perm -0022 -printf '%p %m\n';
+    done
+  register: writable_pathdirs
+  changed_when: false
+  failed_when: writable_pathdirs.stdout | length > 0
+
+- name: Assert svc-admin has no general sudo or privesc group (no password route)
+  ansible.builtin.command: id -nG svc-admin
+  register: svc_admin_groups
+  changed_when: false
+  failed_when: >
+    svc_admin_groups.stdout.split()
+    | select('in', ['sudo', 'admin', 'wheel', 'docker', 'lxd', 'disk', 'adm'])
+    | list | length > 0
+
+- name: Assert no flags live in the webroot (constraint)
+  ansible.builtin.shell: >
+    grep -rIl 'MERIDIAN{' /var/www /var/lib/gitea /opt/src 2>/dev/null; true
+  register: webroot_flags
+  changed_when: false
+  failed_when: webroot_flags.stdout | length > 0

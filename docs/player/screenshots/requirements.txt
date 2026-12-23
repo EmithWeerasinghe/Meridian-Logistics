@@ -1,0 +1,2 @@
+# Screenshot capture. Pinned.
+playwright==1.47.0
